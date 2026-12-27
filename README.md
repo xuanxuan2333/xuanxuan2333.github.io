@@ -3,6 +3,10 @@
 个人静态站点总入口。**所有本地小网页都放这一个仓库**，每个工具一个子目录，不再为每个页面单独建库。
 
 - 首页：https://xuanxuan2333.github.io/
+
+<img src="qr.png" alt="扫码打开小站" width="180">
+
+（手机扫这个码，或在浏览器打开上面的网址）
 - 面试卡片：https://xuanxuan2333.github.io/interview-cards/
 - AI 放映厅：https://xuanxuan2333.github.io/ai-theater/
 - 出门计划 DayFlow：https://xuanxuan2333.github.io/timemanager/
