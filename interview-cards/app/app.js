@@ -56,6 +56,21 @@
   }
   function clamp(n, a, b) { return Math.max(a, Math.min(b, n)); }
 
+  /* 与 style.css 手机布局的媒体查询保持一致 */
+  var MOBILE_Q = '(max-width: 640px), (max-height: 560px)';
+  function isMobileLayout() {
+    return !!(window.matchMedia && window.matchMedia(MOBILE_Q).matches);
+  }
+  function reducedMotion() {
+    return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  }
+  function scrollToCardTop() {
+    if (!isMobileLayout()) return;
+    var top = el.cardWrap.getBoundingClientRect().top + (window.pageYOffset || window.scrollY || 0);
+    var pad = parseFloat(getComputedStyle(document.body).paddingTop) || 0;
+    window.scrollTo({ top: Math.max(0, top - pad - 8), behavior: reducedMotion() ? 'auto' : 'smooth' });
+  }
+
   /* ---------- 状态 ---------- */
   function fresh() {
     return { v: 1, exp: 0, streak: 0, souls: 0, days: {}, cards: {}, lastCheck: null };
@@ -188,12 +203,12 @@
   }
 
   function renderChips() {
-    var html = '<button class="chip on" data-mod="all">全部 · ' + CARDS.length + '</button>';
+    var html = '<button class="chip on" data-mod="all">全部<span class="cnt"> · ' + CARDS.length + '</span></button>';
     MODS.forEach(function (m) {
       var n = CARDS.filter(function (c) { return c.mod === m.id; }).length;
       if (!n) return;
       html += '<button class="chip" data-mod="' + m.id + '">' +
-        '<span class="dot" style="background:' + m.color + '"></span>' + esc(m.name) + ' · ' + n + '</button>';
+        '<span class="dot" style="background:' + m.color + '"></span>' + esc(m.name) + '<span class="cnt"> · ' + n + '</span></button>';
     });
     el.chips.innerHTML = html;
     el.chips.querySelectorAll('.chip').forEach(function (b) {
@@ -280,6 +295,7 @@
         navStack.push(card.id);
         navIdx = navStack.length - 1;
       }
+      if (isMobileLayout()) window.scrollTo(0, 0);
     }, opts.instant ? 0 : 180);
   }
 
@@ -344,6 +360,8 @@
       h += '<div class="gold"><b>面试金句</b>' + fmt(card.gold) + '</div>';
     }
 
+    h += '<div class="flip-tip back-tip">轻点卡片 · 翻回题面</div>';
+
     el.backInner.innerHTML = h;
     el.backInner.scrollTop = 0;
     requestAnimationFrame(updateFade);
@@ -371,6 +389,7 @@
     } else {
       setGradeEnabled(false);
     }
+    if (isMobileLayout()) setTimeout(scrollToCardTop, 30);
   }
 
   function setGradeEnabled(on) {
@@ -516,7 +535,7 @@
     el.drawerMask.hidden = false;
     renderWeek();
     renderDrawer();
-    setTimeout(function () { el.searchInput.focus(); }, 100);
+    if (!isMobileLayout()) setTimeout(function () { el.searchInput.focus(); }, 100);
   }
   function closeDrawer() {
     el.drawer.hidden = true;
@@ -633,7 +652,7 @@
         '<p><b>评级决定复习时间：</b>不会 → 明天再来；模糊 → 3 天后；会了 → 按 1/3/7/21/60 天逐步拉长。</p>' +
         '<p><b>奖励：</b>每张 +10 / +18 / +30 经验，通关 +30 起，连击越高加成越多。</p>' +
         '<p><b>惩罚：</b>一天没背满 3 张，连击清零、心魔 +1、经验 −15。连击 7 天可净化全部心魔。</p>' +
-        '<p style="font-size:12px;color:#948875">空格翻面 · 1 不会 / 2 模糊 / 3 会了 · R 抽卡 · ← 上一张。</p>' +
+        '<p class="kbd-tip" style="font-size:12px;color:#948875">空格翻面 · 1 不会 / 2 模糊 / 3 会了 · R 抽卡 · ← 上一张。</p>' +
         '<p style="font-size:12px;color:#948875">进度只存在当前设备的浏览器里：手机和电脑各算各的，不会自动同步。想迁移进度，点「卡库」底部的导出 / 导入。</p>',
       actions: [{ label: '开始', primary: true, onClick: closeModal }]
     });

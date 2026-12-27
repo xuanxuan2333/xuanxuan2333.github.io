@@ -573,7 +573,7 @@ body{
   .boss-tip{display:none}
   .boss-hp{max-width:60%}
 }
-@media (max-width:640px){
+@media (max-width:640px), (max-height:560px){
   body{padding:0 12px}
   .hud{padding:10px 2px 8px;gap:8px}
   .logo{font-size:18px}
@@ -617,3 +617,117 @@ body{
 .week .d span{font-size:8.5px;color:var(--ink-3);letter-spacing:.05em}
 .week .d b{font-family:var(--mono);font-size:9px;color:var(--ink-2);font-weight:600}
 .week .d.hit b{color:var(--red)}
+
+
+/* =========================================================
+   手机布局：整页自然滚动 + 卡片自适应高度 + 底部操作栏固定
+   条件必须与 app.js 里的 MOBILE_Q 保持一致
+   ========================================================= */
+@media (max-width:640px), (max-height:560px){
+  html,body{height:auto;}
+  html{-webkit-text-size-adjust:100%;}
+  body{
+    display:block;
+    min-height:100vh;
+    min-height:100dvh;
+    padding-top:env(safe-area-inset-top);
+    padding-bottom:calc(90px + env(safe-area-inset-bottom));
+    padding-left:max(12px, env(safe-area-inset-left));
+    padding-right:max(12px, env(safe-area-inset-right));
+  }
+  .stage{display:block;flex:none;padding:6px 0 10px;min-height:0;}
+  .card-wrap{width:100%;max-width:none;height:auto;min-height:0;max-height:none;perspective:none;transition:none;}
+  .card{
+    position:relative;height:auto;min-height:0;transform:none;transition:none;
+    transform-style:flat;
+    will-change:auto;-webkit-tap-highlight-color:transparent;
+  }
+  .card.is-flipped{transform:none;}
+  .card .face{
+    position:relative;inset:auto;height:auto;
+    min-height:clamp(280px,56vh,440px);
+    min-height:clamp(280px, calc(100dvh - 300px - env(safe-area-inset-top, 0px)), 600px);
+    transform:none;
+    -webkit-backface-visibility:visible;backface-visibility:visible;
+    display:none;
+    animation:faceIn .26s ease-out;
+  }
+  .card .front{display:flex;}
+  .card .back{display:none;}
+  .card.is-flipped .front{display:none;}
+  .card.is-flipped .back{display:flex;}
+  .front{padding-top:20px;padding-bottom:16px;}
+  .back-inner{height:auto;overflow:visible;padding-top:20px;padding-bottom:26px;}
+  .scroll-fade{display:none;}
+  @keyframes faceIn{
+    from{opacity:.25;transform:translateY(6px)}
+    to{opacity:1;transform:none}
+  }
+
+  /* 底部操作栏固定在屏幕上，正文可以一直向下滚 */
+  .controls{
+    position:fixed;z-index:30;left:0;right:0;bottom:0;
+    width:auto;max-width:none;margin:0;gap:6px;
+    padding:8px max(12px, env(safe-area-inset-left)) calc(8px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-right));
+    background:#ece4d5;
+    box-shadow:0 -12px 20px -16px rgba(60,42,20,.5);
+  }
+  .grade{background:var(--paper);}
+  .grade:disabled{background:rgba(255,253,246,.45);}
+  .draw-btn{background:var(--paper);}
+  .foot-note{display:none;}
+  .icon-btn{width:36px;height:36px;font-size:15px;}
+  .hint-btn{padding:8px 14px;font-size:12.5px;}
+  #searchInput{font-size:16px;}
+  .kbd-tip{display:none;}
+  .chip{font-size:11px;padding:4px 9px;}
+  .chip .cnt{display:none;}
+  .ghost-btn{font-size:11.5px;padding:6px 10px;}
+
+  .drawer{
+    width:100vw;max-width:none;border-left:0;
+    padding-top:env(safe-area-inset-top);
+    padding-bottom:env(safe-area-inset-bottom);
+    padding-left:env(safe-area-inset-left);
+    padding-right:env(safe-area-inset-right);
+  }
+  .modal-mask{
+    padding:16px;
+    padding-top:calc(16px + env(safe-area-inset-top));
+    padding-bottom:calc(16px + env(safe-area-inset-bottom));
+  }
+  .toast-stack{bottom:calc(96px + env(safe-area-inset-bottom));}
+}
+
+/* 横屏手机：头部压成一行、隐藏 Boss，把空间让给卡片 */
+@media (max-height:560px) and (orientation:landscape){
+  .hud{flex-wrap:nowrap;padding:8px 2px 6px;gap:10px;}
+  .hud-mid{order:1;flex:1;flex-basis:auto;min-width:120px;max-width:none;margin-top:0;}
+  .hud-right{order:2;}
+  .logo{font-size:18px;}
+  .logo-sub{display:none;}
+  .boss{display:none;}
+  .toolbar{padding:6px 0 4px;}
+  .card .face{min-height:180px;}
+  .front{padding-top:12px;padding-bottom:10px;}
+  .front-body{padding:12px 0;}
+  .front-bottom{display:none;}
+  .back-inner{padding-top:16px;padding-bottom:22px;}
+  .front-mark{display:none;}
+}
+
+
+/* 超窄屏（老 iPhone SE 等）：隐藏 Boss，把高度留给卡片 */
+@media (max-width:340px){
+  .boss{display:none;}
+}
+
+/* 超矮横屏（如 568x320）：去掉导语，卡片保底高度再降一点 */
+@media (max-height:340px) and (orientation:landscape){
+  .lead{display:none;}
+  .card .face{min-height:140px;}
+}
+
+
+/* 卡片背面底部提示 */
+.back-tip{margin-top:18px;justify-content:flex-end;}
