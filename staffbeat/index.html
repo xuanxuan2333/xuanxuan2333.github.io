@@ -1,0 +1,3576 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>谱上节奏 · 单文件版</title>
+  <style>
+:root {
+  --gold: #f5c451;
+  --teal: #4fd1c5;
+  --red: #e06c75;
+  --ink: #e9e2d3;
+  --muted: #8d97ab;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: #070a11;
+  color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+#stage {
+  position: fixed;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+
+/* ---------- HUD ---------- */
+
+.hud {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  padding: 22px 30px;
+  pointer-events: none;
+  z-index: 5;
+}
+
+.title {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: var(--gold);
+}
+
+.tag {
+  margin-left: 8px;
+  padding: 2px 8px;
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 99px;
+  vertical-align: 2px;
+}
+
+.bar-info {
+  margin-top: 8px;
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  color: var(--muted);
+}
+
+.count-info {
+  margin-top: 5px;
+  font-size: 12px;
+  letter-spacing: 0.10em;
+  color: rgba(245, 196, 81, 0.72);
+  font-variant-numeric: tabular-nums;
+}
+
+.hud-right {
+  display: flex;
+  gap: 30px;
+}
+
+.stat { text-align: right; }
+
+.stat span {
+  display: block;
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.stat label {
+  font-size: 10px;
+  letter-spacing: 0.2em;
+  color: var(--muted);
+}
+
+.exit-btn {
+  pointer-events: auto;
+  align-self: flex-start;
+  margin-left: 6px;
+  padding: 6px 13px;
+  font-family: inherit;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  color: #8d97ab;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 99px;
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+
+.exit-btn:hover {
+  color: #e9e2d3;
+  border-color: rgba(245, 196, 81, 0.4);
+}
+
+/* ---------- progress ---------- */
+
+.progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: rgba(255, 255, 255, 0.05);
+  z-index: 6;
+}
+
+.progress i {
+  display: block;
+  width: 0;
+  height: 100%;
+  background: linear-gradient(90deg, var(--teal), var(--gold));
+  box-shadow: 0 0 12px rgba(245, 196, 81, 0.5);
+}
+
+/* ---------- judgment ---------- */
+
+.judge-wrap {
+  position: fixed;
+  left: 26%;
+  bottom: 17%;
+  width: 320px;
+  transform: translateX(-50%);
+  text-align: center;
+  pointer-events: none;
+  z-index: 6;
+}
+
+#judge { opacity: 0; }
+
+#judge b {
+  display: block;
+  font-size: 30px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+#judge i {
+  display: block;
+  margin-top: 3px;
+  font-style: normal;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  color: #c6cede;
+}
+
+#judge b.perfect { color: var(--gold); text-shadow: 0 0 22px rgba(245, 196, 81, 0.6); }
+#judge b.good { color: var(--teal); text-shadow: 0 0 18px rgba(79, 209, 197, 0.5); }
+#judge b.miss { color: var(--red); text-shadow: 0 0 18px rgba(224, 108, 117, 0.4); }
+#judge b.extra { color: var(--muted); font-size: 18px; font-weight: 600; }
+
+/* ---------- overlays ---------- */
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(5, 8, 14, 0.55);
+  -webkit-backdrop-filter: blur(5px);
+  backdrop-filter: blur(5px);
+  z-index: 20;
+}
+
+.overlay.hidden {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.card {
+  width: min(600px, 100%);
+  max-height: 92vh;
+  overflow-y: auto;
+  padding: 40px 44px 36px;
+  text-align: center;
+  background: linear-gradient(180deg, rgba(24, 30, 46, 0.97), rgba(13, 18, 29, 0.97));
+  border: 1px solid rgba(245, 196, 81, 0.16);
+  border-radius: 20px;
+  box-shadow: 0 40px 100px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+.card h1 {
+  margin: 0;
+  font-size: 36px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: var(--gold);
+}
+
+.card h2 {
+  margin: 4px 0 0;
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: 0.2em;
+  color: var(--muted);
+}
+
+.sub {
+  margin: 8px 0 24px;
+  font-size: 12px;
+  letter-spacing: 0.18em;
+  color: var(--muted);
+}
+
+.level-info {
+  margin: -10px 0 8px;
+  font-size: 12px;
+  letter-spacing: 0.14em;
+  color: rgba(245, 196, 81, 0.82);
+}
+
+.level-picker {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin: 0 0 18px;
+}
+
+.level-picker button {
+  width: 28px;
+  height: 28px;
+  font-family: inherit;
+  font-size: 12px;
+  color: #8d97ab;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  border-radius: 50%;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.level-picker button:hover { color: #e9e2d3; border-color: rgba(245, 196, 81, 0.4); }
+.level-picker button.active {
+  color: #151208;
+  background: linear-gradient(180deg, #f7d27b, #e8b640);
+  border-color: transparent;
+}
+
+.desc {
+  margin: 0 0 22px;
+  font-size: 14px;
+  line-height: 1.9;
+  color: #c9d1e0;
+}
+
+kbd {
+  display: inline-block;
+  min-width: 26px;
+  padding: 2px 7px;
+  margin: 0 2px;
+  font-family: inherit;
+  font-size: 12px;
+  color: var(--gold);
+  background: rgba(245, 196, 81, 0.08);
+  border: 1px solid rgba(245, 196, 81, 0.28);
+  border-bottom-width: 2px;
+  border-radius: 6px;
+}
+
+.row {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  margin: 6px 0 4px;
+  font-size: 13px;
+  color: #c9d1e0;
+}
+
+.row input[type="range"] {
+  width: 200px;
+  accent-color: var(--gold);
+}
+
+.row span {
+  width: 60px;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+
+.hint {
+  margin: 4px 0 8px;
+  font-size: 11px;
+  color: #6f7a8f;
+}
+
+.calibrate-link {
+  color: rgba(245, 196, 81, 0.85);
+  text-decoration: none;
+  border-bottom: 1px solid rgba(245, 196, 81, 0.35);
+}
+
+button.calibrate-link {
+  padding: 0;
+  font: inherit;
+  background: none;
+  border-top: 0;
+  border-left: 0;
+  border-right: 0;
+  cursor: pointer;
+}
+
+.keys {
+  margin: 18px 0 0;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  color: #6f7a8f;
+}
+
+.build {
+  margin: 10px 0 0;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  color: #5f6a7e;
+}
+
+.build a { color: rgba(245, 196, 81, 0.8); }
+
+.inline-btn {
+  padding: 0;
+  font-family: inherit;
+  font-size: 10px;
+  color: rgba(245, 196, 81, 0.8);
+  background: none;
+  border: 0;
+  border-bottom: 1px solid rgba(245, 196, 81, 0.3);
+  cursor: pointer;
+}
+
+.toggle {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  font-size: 12px;
+  color: #8d97ab;
+  cursor: pointer;
+  user-select: none;
+}
+
+.toggle input {
+  width: 15px;
+  height: 15px;
+  accent-color: var(--gold);
+  cursor: pointer;
+}
+
+.timing {
+  margin-top: 22px;
+  padding: 16px 16px 12px;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 12px;
+  text-align: left;
+}
+
+.timing-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  font-size: 13px;
+  color: #d9d2c3;
+  letter-spacing: 0.08em;
+}
+
+.timing-hint {
+  font-size: 10px;
+  color: #6f7a8f;
+  letter-spacing: 0.04em;
+}
+
+.timing canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 10px 0 6px;
+}
+
+.timing-summary {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: #c9d1e0;
+  line-height: 1.7;
+}
+
+.timing-comp {
+  margin: 2px 0 0;
+  font-size: 11px;
+  color: #6f7a8f;
+}
+
+.timing-details {
+  margin-top: 10px;
+  font-size: 11px;
+  color: #8d97ab;
+}
+
+.timing-details summary {
+  cursor: pointer;
+  color: rgba(245, 196, 81, 0.75);
+  letter-spacing: 0.06em;
+}
+
+.timing-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin-top: 8px;
+  font-variant-numeric: tabular-nums;
+  font-size: 11px;
+}
+
+.timing-list .perfect { color: #f5c451; }
+.timing-list .good { color: #6fe0d4; }
+.timing-list .miss { color: #e06c75; }
+
+button.ghost {
+  padding: 8px 14px;
+  font-family: inherit;
+  font-size: 12px;
+  color: #c9d1e0;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 99px;
+  cursor: pointer;
+}
+
+button.ghost:hover {
+  color: #f5c451;
+  border-color: rgba(245, 196, 81, 0.4);
+}
+
+.listen-btn {
+  margin-top: 16px;
+}
+
+.actions {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.actions button.primary {
+  margin-top: 0;
+}
+
+.diag {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  margin-top: 14px;
+  font-size: 11px;
+  color: #6f7a8f;
+}
+
+.pause-panel {
+  position: fixed;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  z-index: 20;
+  width: min(1120px, calc(100vw - 40px));
+  padding: 12px 18px 10px;
+  background: rgba(13, 18, 29, 0.94);
+  border: 1px solid rgba(245, 196, 81, 0.22);
+  border-radius: 14px;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.5);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+
+.pause-panel.hidden {
+  display: none;
+}
+
+.pause-head {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+}
+
+.pause-title {
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: var(--gold);
+}
+
+.pause-info {
+  font-size: 12px;
+  color: var(--muted);
+  letter-spacing: 0.04em;
+}
+
+.pause-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 18px;
+  margin-top: 8px;
+}
+
+.pause-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: #c9d1e0;
+}
+
+.pause-group input[type="range"] {
+  width: 130px;
+  accent-color: var(--gold);
+}
+
+.pause-group span {
+  min-width: 54px;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+
+.pause-panel select {
+  padding: 7px 10px;
+  font-family: inherit;
+  font-size: 12px;
+  color: #c9d1e0;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 8px;
+  outline: none;
+}
+
+.pause-panel select option {
+  color: #c9d1e0;
+  background: #1b2230;
+}
+
+.pause-panel button.primary {
+  margin: 0;
+  padding: 9px 24px;
+  font-size: 14px;
+  letter-spacing: 0.08em;
+}
+
+.pause-panel .ghost {
+  margin: 0;
+  padding: 7px 12px;
+  font-size: 11px;
+}
+
+.pause-status {
+  min-height: 14px;
+  margin: 4px 0 0;
+}
+
+.debug-hud {
+  position: fixed;
+  right: 14px;
+  bottom: 14px;
+  z-index: 30;
+  padding: 10px 12px;
+  background: rgba(0, 0, 0, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 8px;
+  font: 11px/1.7 ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: #8fe0d4;
+  white-space: pre;
+  pointer-events: none;
+}
+
+.debug-hud.hidden { display: none; }
+
+.seed {
+  margin: 10px 0 0;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: #5f6a7e;
+}
+
+button.primary {
+  margin-top: 22px;
+  padding: 14px 46px;
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: #151208;
+  background: linear-gradient(180deg, #f7d27b, #e8b640);
+  border: none;
+  border-radius: 99px;
+  cursor: pointer;
+  box-shadow: 0 8px 24px rgba(232, 182, 64, 0.25);
+  transition: filter 0.15s ease, transform 0.15s ease;
+}
+
+button.primary:hover { filter: brightness(1.06); }
+button.primary:active { transform: translateY(1px); }
+
+/* ---------- result ---------- */
+
+.rating {
+  font-size: 86px;
+  font-weight: 900;
+  line-height: 1;
+  color: var(--gold);
+  text-shadow: 0 0 40px rgba(245, 196, 81, 0.35);
+}
+
+.rating[data-rating="S"] { color: #ffe9a8; text-shadow: 0 0 48px rgba(255, 233, 168, 0.55); }
+.rating[data-rating="A"] { color: var(--gold); }
+.rating[data-rating="B"] { color: var(--teal); }
+.rating[data-rating="C"] { color: var(--muted); }
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin: 24px 0 6px;
+}
+
+.grid > div {
+  padding: 14px 8px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 12px;
+}
+
+.grid b {
+  display: block;
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+}
+
+.grid span {
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  color: var(--muted);
+}
+
+.result-sub {
+  margin: 8px 0 0;
+  font-size: 12px;
+  letter-spacing: 0.14em;
+  color: #8d97ab;
+}
+
+.advice {
+  margin: 18px 0 0;
+  font-size: 13px;
+  line-height: 1.8;
+  color: #9aa6bb;
+}
+
+@media (max-width: 560px) {
+  .card { padding: 30px 22px 26px; }
+  .card h1 { font-size: 28px; }
+  .hud { padding: 16px 18px; }
+  .hud-right { gap: 18px; }
+  .stat span { font-size: 18px; }
+  .judge-wrap { bottom: 14%; }
+  .grid { gap: 8px; }
+}
+
+</style>
+</head>
+<body>
+  <canvas id="stage"></canvas>
+
+  <div class="progress"><i id="progress"></i></div>
+
+  <header class="hud">
+    <div class="hud-left">
+      <div class="title">谱上节奏 <span class="tag">原型 v0.1.7</span></div>
+      <div class="bar-info" id="barInfo">准备</div>
+      <div class="count-info" id="countInfo"></div>
+    </div>
+    <div class="hud-right">
+      <div class="stat"><span id="score">0</span><label>分数</label></div>
+      <div class="stat"><span id="combo">0</span><label>连击</label></div>
+      <div class="stat"><span id="acc">100%</span><label>准确率</label></div>
+      <button id="pauseBtn" class="exit-btn" type="button" title="暂停 / 继续（P / Esc）">暂停</button>
+      <button id="exitBtn" class="exit-btn" type="button" title="退出本局">退出</button>
+    </div>
+  </header>
+
+  <div class="judge-wrap">
+    <div id="judge"><b id="judgeLabel"></b><i id="judgeMs"></i></div>
+  </div>
+
+  <section class="overlay" id="startScreen">
+    <div class="card">
+      <h1>谱上节奏</h1>
+      <p class="sub">五线谱节奏原型 · 4/4</p>
+      <p class="level-info" id="levelInfo">第 1 / 10 关 · 八分与十六分</p>
+      <div class="level-picker" id="levelPicker"></div>
+      <p class="desc">
+        音符按小节翻页（或平滑滚动），当前小节会整体高亮。<br>
+        音符经过谱表下方的金色标记时，敲 <kbd>空格</kbd> 或 <kbd>F</kbd> / <kbd>J</kbd>。<br>
+        <kbd>P</kbd> / <kbd>Esc</kbd> 暂停，可调速度、试听两小节。
+      </p>
+      <div class="row">
+        <label for="offset">音频偏移</label>
+        <input id="offset" type="range" min="-200" max="400" step="5" value="0">
+        <span id="offsetVal">0 ms</span>
+      </div>
+      <div class="row">
+        <label for="visualOffset">画面偏移</label>
+        <input id="visualOffset" type="range" min="-200" max="400" step="5" value="0">
+        <span id="visualOffsetVal">0 ms</span>
+      </div>
+      <p class="hint">整体被判「晚」→ 调大音频偏移；画面和声音不同步 → 调画面偏移。 <button id="openCalibrate" class="calibrate-link" type="button">自动校准 →</button></p>
+      <div class="row">
+        <label for="volume">音量</label>
+        <input id="volume" type="range" min="0" max="100" step="5" value="70">
+        <span id="volumeVal">70%</span>
+      </div>
+      <div class="row">
+        <label for="speed">速度</label>
+        <input id="speed" type="range" min="50" max="120" step="5" value="100">
+        <span id="speedVal">84 BPM</span>
+      </div>
+      <label class="toggle">
+        <input id="pageMode" type="checkbox" checked>
+        <span>按小节翻页（去掉滚动提示）</span>
+      </label>
+      <label class="toggle">
+        <input id="padToggle" type="checkbox">
+        <span>背景和声（默认关，纯节拍器也能练）</span>
+      </label>
+      <button id="startBtn" class="primary">开始</button>
+      <p class="keys">10 关递进：八分 → 附点 → 切分 → 三连音 → 休止 → 延音 → 十六分细分 → 综合 → 反拍跨小节 → 自由混合 · 每关 12 小节</p>
+      <p class="build">v0.1.7 单文件版 · 双击即可玩 · <button id="lastDiagBtn" class="inline-btn" type="button">上次诊断</button></p>
+    </div>
+  </section>
+
+  <section class="overlay hidden" id="resultScreen">
+    <div class="card">
+      <div class="rating" id="rating" data-rating="A">A</div>
+      <h2 id="resultTitle">本局完成</h2>
+      <p class="result-sub" id="resultSub"></p>
+      <div class="grid">
+        <div><b id="rPerfect">0</b><span>Perfect</span></div>
+        <div><b id="rGood">0</b><span>Good</span></div>
+        <div><b id="rMiss">0</b><span>Miss</span></div>
+        <div><b id="rAcc">0%</b><span>准确率</span></div>
+        <div><b id="rAvg">0 ms</b><span>平均偏差</span></div>
+        <div><b id="rMaxCombo">0</b><span>最高连击</span></div>
+      </div>
+      <p class="advice" id="advice"></p>
+
+      <div class="timing">
+        <div class="timing-head">
+          <span>时值纸带</span>
+          <span class="timing-hint">一个点 = 一个音；中线是正好，上方偏早、下方偏晚</span>
+        </div>
+        <canvas id="timingChart"></canvas>
+        <p class="timing-summary" id="timingSummary"></p>
+        <p class="timing-comp" id="timingComp"></p>
+        <details class="timing-details">
+          <summary>逐音查看</summary>
+          <div class="timing-list" id="timingList"></div>
+        </details>
+      </div>
+
+      <div class="diag">
+        <button id="downloadBtn" class="ghost" type="button">下载诊断日志</button>
+        <button id="copyBtn" class="ghost" type="button">复制摘要</button>
+        <span id="diagStatus"></span>
+      </div>
+
+      <button id="listenBtn" class="ghost listen-btn" type="button">听一遍正确答案</button>
+
+      <div class="actions">
+        <button id="retryBtn" class="primary" type="button">重练本关</button>
+        <button id="nextBtn" class="primary" type="button">下一关 →</button>
+      </div>
+
+      <p class="seed" id="seedLine"></p>
+    </div>
+  </section>
+
+  <section class="pause-panel hidden" id="pauseScreen">
+    <div class="pause-head">
+      <span class="pause-title">已暂停</span>
+      <span class="pause-info" id="pauseInfo">第 1 / 12 小节 · 84 BPM</span>
+    </div>
+
+    <div class="pause-controls">
+      <button id="resumeBtn" class="primary pause-resume" type="button">继续</button>
+
+      <div class="pause-group">
+        <label for="pauseSpeed">速度</label>
+        <input id="pauseSpeed" type="range" min="50" max="120" step="5" value="100">
+        <span id="pauseBpm">84 BPM</span>
+        <button id="speedRestartBtn" class="ghost" type="button">以这个速度重来</button>
+      </div>
+
+      <div class="pause-group">
+        <label for="pauseBarSelect">试听</label>
+        <select id="pauseBarSelect"></select>
+        <button id="listenBarsBtn" class="ghost" type="button">听 2 小节</button>
+      </div>
+
+      <button id="pauseExitBtn" class="ghost" type="button">退出本关</button>
+    </div>
+
+    <p class="hint pause-status" id="listenStatus"></p>
+  </section>
+
+  <div id="debugHud" class="debug-hud hidden"></div>
+
+  <section class="overlay hidden" id="calibrateScreen">
+    <div class="card">
+      <h1 style="font-size:30px">延迟校准</h1>
+      <p class="desc">跟着节拍声，用空格或点击敲 16 下。<br>听到就敲，不要等。</p>
+      <button id="calStart" class="primary" type="button">开始校准</button>
+      <div class="timing-summary" id="calStatus"></div>
+      <div class="timing-comp" id="calResult"></div>
+      <button id="calClose" class="ghost" type="button" style="margin-top:16px">返回游戏</button>
+    </div>
+  </section>
+
+
+  <script>window.__STAFFBEAT_AUDIO = {"don":"UklGRtiQAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YbSQAAAAAAAA4ADm/2P/kwKlAB8FywL4ATQG9wO9C0kIIwYyD2YRYRGXE1wIQxDrDDMO2hufFF8XDhfkIJkj0BhnFn4eciJwH9Mmsx+2JL0nZyJjK5wqICTqK/khQS/INGcwMCXDOSclATFKJ7Ej7B+9HukgZy1QPAAtgTLEHJkxRB7uMHg2lTYFMwEoPCftGlM0iBqTGiAxFRtxKCol7Co+Mkw1nBqAISoo/R1JJUQSbg9sF98sLBwsKcckpxXNKpUsPRpjFOguFxCgDg8mABIGCHMQHA64LAAQJSMgCjET+iU3EWkS9AkYAt8BxRavE8b9JgKtGFT5XxBj/7UQdvxO+o0FPw01AWAWLxWx+dT5swF6BjP0QxJn6z0DSeby8ooIhfD+9rv2SgEyA4v7IN406WLqFezB2CEAKucL+WPqLNWo91Pvifjr3tTR4/Pv9T3b1O7m60DRF+D10qHdHeTD25DQv9R86ovC1tRv1fnUzsufwFnMNtJK4427t9J0uPzJwMTbzqnS4MmKsdTFIcdAtTbNErUBy/uua7sRsTC9B7S4uCvFpqxNt6W8Y6fGvD+vaZ0cl9SwzpqOptCbpq8HmbadwKUTnWqelpNXoniYo5uWrE2b4KTOjFKrX5PiqpmbHrGStFa1WrYOqFOxsqgzmzC0drNmnq+sD6mCwm7AQL4fsB3QhdHAy9+3SdOX18DEa9rv2q7Z8uG/26vsEOZb8ELtff7J9YPz4/rb/nATbQJcGH4LCgltIX4YWiLUJwAvaTG0JU8q70MDQGdNkTeiOwFNvlXBPHY+yUfpUsFjyFuiUhZYtFKLTk9me2FbXepXXGYtajNpsmOGcdFZy1aOWMBqqmKuY1hi3m3PXjRla1rqaPFd7mslVxhXI1dPaX1N7E9vSxBfZ1aJSF9L2VQQVe5ZGFQeRB1ZEEdBRMJEmEv3SIFJQEOcNJVKUDGxRvZABEABPesuvzhwPI47ITWXMRUqjyvRLhQv8TdTMWsmXCwrJKcoOiH9IlkdcinFJP8YuC/4LdoW4CqGH0MoaiP1ISgb/hArH8gl3BJwGQce2BxdFW0NBB2kEYEGdhRPDIMaFBSGEqAQlgpaA1AQTAaw/awCHwVj/3YGg/rmCHX26PrN+1fuvvaf7C3vWO+C9Df33PYp92Hp9/aK7CfysPHA3zXebO3+6qPmB+bQ7M7nBOfu2i/gTemE3AjYPtfP28jWa+Oi3hnfGM821cPSgdLAzLHX49mBz7bRBdLNxqfHVMYz16fMltDrzfbCPcXoxte/pryhxMa/7b3UymG7V8HluuvEq7qrvvG2XbF8tlW3YrNwtpa40bM3qhOrPqVxsGekSrBCod+nKadfqHadV50godebZqh9moeZ25tPmpWnUZgYmOme5qDepNyZkJd2lYSgGahIlzOfGprtofqahammpZerMqbKoaWpP7Mip5ivmKwvq7O7F8Afv0rDb7nHv7nKWL+IyOTJXcnt1JTS29Np4vzeddxV6pXnlu4E+Z3zKwCZ9fIF4QjgDtALrRWDDvASJxyUIDMjvhuFIkct7SVgM3IytjTMNjM9JDYURC08E0SHTUJJHU7ZSNpIGlYdVKFX5lJdVR1eXVvsVgNZg2GvXTpYn2TyZdhdFmd0XhJaM2LOYeRcw2LhZEtmKlqAWmhh+Vg/WDdXuF9hXSpTdl0WXvpR51D7VfJQGVepUDlOpUy4SbVFHUdcRq1I2kNjQn5EzUmLQLs7lTsQQCc/ij+pNvY5NjnLOHQ8FzO/M5AvVTmKNtMs6zOJMYUtnDQBMC0n2ScJLysrsipvJesmqidzLG4jGikZIG4mdyY1JhMhxyYfJYEbLR69ISkdLhemGy4YNhXDFEob5RXWGyMYZxeEEFgPEREjDsITLAzgCdQR0gkpC6oP9QbwCWIExgjRA4oCA/65ABEEAAEb/fz/gvf9/JH16vxi9J3zvvT89Bjxk/N99hTz5u6v88nyfe3R523rzOy77KHl9+OU68vop+dk4R3nJeM95nji4eJS3uDco+FQ2+7eP90G23TYJdwP3WfWy9pd2NTZudM70wDRpdcd1crSWdYF0O/NvMt10bPQlNCWx4zHxMZIzNjH5sdryOPB78ROxn3DpcHEwT/De8Kmvai8Ircct9C8ILYltM+3brj2t7SzLLLIruuxKq5vq2Cpvay2rYCoLqd/qPunkakYpMmpPKcZpaClJ6J1oYyhfqY4pM+jHaGLpK+lZ6f4pMKmfqhRpbKlMabzqiCt2aziqpGr5rBpr+evFrN7tgm1QbgbvXDA9MLlvcnE3MO6x1XJF9Ek0m/TXdds2Q7cTNyH4vLjZOXi7P3tMe0Z84/12fis/XACbARsAlsJDQpdDp0S1RbwFMAdeBr/HeUjTyZ9JY4q7yumMXQ1TzRoNrM5Uj89PG8+CkFyQmhGOkvbR+hIS07XTI1O8lPUUAtVQ1ZLVJFT01OSVfFVxlhdWdpWj1hjXBhY0VkqWf5W51l9WfVa5VuFV4VaBFW7VRxWNVbIUjFSiVarUXJUsVJmThhO+lCgTnNN3UibSC9Lk0d9RiRF3kdtQ0ZFfUHMPjU+XEAnPOg6Fjs4PRs4mTpKOAQ4vDNbNzM0VDVkMggwZzGALgswKy/aK7IrrSwVK9Ir6CclK+oosCmbKV0mPiSwJEoliiO6IREkpCGVIF0gHR6fHS4h8BzYG8odEBooG00Z7xcoGsgXBRjnFH4VRxbEFgoW5xPxEnEPbhKFEJUPGw1vC2YOBQo3DG4JBgq4BtAGOwZLBOkCewV1ApMCiQIVAIP/FP3Z/qH8Jv36+af46/il+ff0M/fG9QPzrPMo9CjyCvLV7qvu7O1w7C7twOzi6R/qROo16XXmteWg6Pjnr+W35Cji3uF05NPiVeIk4VDgZN6k3pbctN2o28rapNqb20raathF26DYAtc31rjXONV91AzVWdIZ0iLUgdNt0ALQX9G5zybO3s14zEbMXst9ytrIbsmLx9vEcMbnxXzEZ8Q4wc+/G8CqwOm/w71cvDq6iLsKuEe6yrhAt9+18rXAsjO09bFVs4ewKq/+sKCuja3XrK+t3qycq4KrZaqbrFKsKazRq0OppKnPq0Cq8akJqoKqnapPrNuq0K2MrUesQK9VrqGxzq96s/C0CbMOtm+2sbjfuAu8oLwVwJG/V8LRwnLGVcd3yqrNcM7y0ebTI9T42Ana5txk36jhVOPZ58nnqusg747x4fJx96L3nvwB/oAAzwPcBy8KngyoDXsRahOKFbQY6ByOHuUhuSFmJI0niylJLfIveC/rMlc0VzdMOW07+zwYPbw/5EJkRJFDJkfGRz5Jj0n9Sy1MHU7xTrpPYU9CUT5SKVLiUOVSR1PDUlpSdlM1VI9TSVSvVGtUaFMzUp1SLFIQUqBSN1LWT7BPi09sUN1PzU0iTs5LDktcSshKpkmvRxpIwEZeRQZF80SLQ+5CjEHLPxk/YD4iPls9cDzHO4U5MTq5OfI37jf/NDY1RTWDMqwzFzLNMAQxAi/rLoIuci2jLUErpitlKpkqZikLKbUnPSjvJcglpCVQJG8jTCR4IrchayFkIRYg7yAVH60ffx9/HYIdQB2UG6sccxqUGYsaUhp1GVcYUhjEFq8V5hX+E/0UvxJmElsSIhKFEf4Qaw9ZDj4N0w13DDYMFwqlCr8IBQisB3cHzgYMBtsDaQSVAzUBDQHKAOf/1/42/bb9K/0v++n6Ovno+c74CvjE9of2l/VG9Yz0kvL58kfxuPEX8DrwuO667iXuWuy+7MXqg+s96gPqUOl76E7nrOYx543mI+WC5VDkruOr4g/iP+Lk4Nzh5uCY4M7fdt9e3hjdEd7U3L/c+trY2g7bOtm02F/Z5tiP15nXGdfs1WjVvtP408vS/dJ70R3RBdG3z3TOlc24zIjMhswsy7vJkMnqyErH9sYuxhjF0sRNxJXDdsL5wWHATb9dvtu+6bwuvMu7qbpOuvq4D7mWuMO3Qrevtby12bSAtAW0GbN1s/+y/7HrsR6xzLETsVGxUbDisBOxG7DXsHOwwrBnsAOxdrFrsfGxwLLaszm0+bT2tUy2K7dquDi5S7maui+8jr3/vUG/bMHOwgHEIca3xjLIu8pSzF/NT9B/0e7T1dWq1+jZg9tE3WLfJuKP5MLmaeiC6jntu+888mv05vaB+E/7+/1KADQC7QQqB8MJYgvDDZkQaRIZFSEXQhmWGxoeLiB2IqMk5yVUKAsqcCywLTUwYTHpMqw0PDZ+OPQ5/jozPI09RD91QHtBF0OfQ1lFQEbhRqFHL0jPSCtKkUr/SntLyUsPTPpMR02gTWlNsE3hTa5Nm03GTY1NHU0HTX5MpkxqTMpL2ktmS61KwUk/SV9J80gdSKpHKkdtRitFm0RPRGlD/kI8Qq5Aa0CPP24+AT5EPTw8uzt5OuI58DgwOGs3TjfoNZc1yjSkM0szKTJjMdcwJDDWL3guvy2VLVssBizJK8sqGyrHKdQoPSjKJ2YnqyZEJl4ljiRjJK0joSPLInIi9yGJIXggIyCcHzgfah4RHkQdxhznHFMchBvTGlIaPBp5GQcZZxjzF5sXQRe9FpAVfhUlFSwUahNoEzsSqxFtEb4QFBAsDyUP7w20De8MEwxqC6kKEgrJCTAJTgisB+IGKgZ9BZ8E+wOqA4gCvAEPAaoAIgAc/6r++v05/W387fvF+jn6pvkF+Qr4xPe49nf2YfWo9Dv0dvMB80Hy/vEd8ZnwGfAh74nuHu5f7VPtSews7Ljrsuqj6vjpZ+m46B3oj+cf5+bmheYX5oTlLeVN5K3jd+Po4rPiD+Js4eTgs+BM4NLfgd/M3gPe8d1L3cPcNNzz2wrbhNpV2u3Zatlk2OTXaNcM11vWndXs1H3U6dN204DSPNIz0dbQEtBDz3nO+813zavM4Msgy2jKmskxyTjIdMfsxlzGhsXIxFrEpsOSwj/ChcHawPa/Yb+kvha+Ur3KvIu8n7sju+66RbrruZ+557i6uES4Nrh7tzu3FbcEtw23k7bStpO2mraUtou2G7fntgu3vbe2t/+3jbj+uJG5EbqJulq7ALzgvHC9JL44v0fAJ8FJwvnCYMRSxaDGGMhryXLKwstoza7OVdDL0VjTRNXv1oPYN9r62/Hda9+q4VHjVOUa5xTpB+vw7Cjv8fD+8ij1FPct+Tj7Pf1f/5kBmANqBbkHbwmfC34Nsg+JEY4TuRWlF5MZThs1HRsf9yCdInQk2CWkJzUpDiuPLN4tbS/7MHYysTP+NEU2tzf0ONg5HjtCPD497D3pPvA/y0CeQQFCv0JtQyxEmUQNRW1FEEZhRoJGAEcnR0ZHckeQR61Ho0eoR5BHWUciR+VGukaURmpG+EXMRX9F80SkRDhEsUM0Q7VCTUK6QUNBk0DeP30/uD75PZc9vDxKPGU77jotOl053TgnOGM3rDbzNVU11TT3MzQztjLoMXIxmTD+L0gvti4kLkct6SwRLHkrzSpBKtcpEym2KAsoXSfZJlkmuiVTJdIkVCTaI0Aj2CIzIrwhcCHSIHog8B97HykfeB42HsYdNh3WHFMc7RtoGyQbnhouGsMZWRnNGHgY9BeyFw4XphY2FrgVUhXAFEsU7BNTE9QSfBL8EXsR9RCKEPgPaQ/KDmkO0A1XDZoMGwx9CwkLgAq/CUUJwQj/B6AHBgdFBtAFCQWVBPoDPwOsAg8CgwHHADwAtv8Q/3D+tf0V/Xj88/t0+8H6D/qq+d74dPjZ9z73ufYT9nL17PRr9PDzUfO68ijypPFS8bbwMPCu70/vxe5P7tbtWe3Z7Frs1et26+vqi+om6rjpOOnA6H/oFOiN5x/ny+ZR5gzme+UP5c7kYuT543vjEuPJ4lPiyOFl4f/giOAZ4MXfaN/V3nbe4t2b3Q7dmNwV3K/bL9uW2j/ak9kl2aLYCdiK1xLXadbW1UXVxtQz1K/T9tJh0sfRM9Gq0CXQgc/azj/OqM3szFPMuMsiy5PK5ck/ya3II8iGx+HGTMa3xTPFssQGxHTDGcOHwgjChMEBwbHAQMDFv1S/B7+9vmi+Fb66vY69ZL0lvQG92LzPvKq8oLyTvKW8rbzEvO68Hr1CvYW9xb0Mvn6+4L4+v8y/MsDAwEzB68GvwlPDC8TcxKTFmMZlx1fIUMlpynTLesyfzdfOCNA20Z3S69Mg1X7W69do2dLaW9zk3WLf9OCE4hzkseVe5/7oxup47C3u2O+a8U/zJfXj9rX4Z/pE/Pb9zf+iAVkDJQXpBq8IfwonDOkNrg9hEQYTzBRZFgAYpBlFG+ocdB7sH2oh+yJnJM0lLSehKOgpPiuFLMQt8y4eMDgxYzJfM100ZDVcNjU3GTj0OMc5fDo9O9s7lDwTPa09JD65PhI/jD/iPzxAiEC9QAlBKUFKQWlBjEGXQZdBjUGOQYVBYEE/QRlB2ECpQHNAJ0DdP5Q/Lz/XPos+Fz7APVM91jxiPN87XTvrOlc61zlXOcw4LzizNx43hzbrNWA1yTQjNI4z9TJYMsIxPDGdMPwvZy/aLkEupy0TLYMs+CtlK8QqSCq2KRYpiygXKJMnCSdzJvclhCUDJXgkAySLIxsjmyIvIq8hTyHYIGsgASCMHxwfth5QHvEdhx0iHcAcUxztG5gbKRvLGl4aBBqtGVAZ5xiNGCkYzBdhF/wWpRY8FuEVghUdFbkUThTyE4ATGhO2Ek8S2BFzEQsRlRA0ELgPUw/RDmsO5Q13DQQNiAwYDJ4LHgubChgKpwkqCZkIHwiUBx8HngYUBpQFCwWEBAMEcQPxAl8C2wFTAcUATQDB/y7/tf4d/qD9If2R/A38ffv4+nz6/vl0+fH4efjs93X39vZx9vv1ivUK9Yz0HfSo8zTzuvJB8tLxbvH98IXwGPCy70Pv6O5/7hTutO1R7fLsiOwh7MfrbesL66fqVOrt6ZbpQOno6ILoLujV53bnGOe+5mHmEua65Vjl+uSj5Ezk5+OI4zDj0eJ04gjis+FK4eHgf+Af4LvfR9/l3nzeCd6j3TPdttxD3NDbZNvv2mza9dl42QbZi9gM2ILXCNeB1gHWetX61HTU69Nd09fSVdLE0T/RvNAr0KrPHs+TzgrOhs0GzX7MAMx/y/zKeMr5yYLJDMmVyCDIr8dEx+LGfMYWxrfFV8X+xLTEYMQhxNXDlMNawy/D+cLRwrjClcJ5wm3CYsJlwmTCccKKwqXCw8LzwiDDV8Okw+rDPcSQxPjEW8XVxU3GycZex+3Hh8grydjJicpLyw/M5MywzZfOec9q0F/RU9Je02XUf9WT1rXX2tgL2knbfty/3QLfWeCj4QPjXuTB5SDnk+j96XHr6Oxi7tvvXPHa8l304fVw9/z4hvoN/Jv9Hf+xADsCwQNMBdMGXgjbCWcL3gxkDuEPUxHJEj8UoxURF3UY2Bk2G4Qc2h0kH2kgpyHkIhskRCVrJoonoSi6KcEqxiu9LLgtni6GL2AwNzEDMsgyhjM/NOw0ijUmNro2SjfKN084vDglOZI57Dk7OoY6yjoFOzs7bzuNO647xjvVO9875DvjO9c7wDurO407bDtDOxc75TqqOms6KTrgOZg5QTnuOJM4OjjYN3s3EjerNjo2yzVaNeI0bTT2M3kz/zKFMgMygTEFMX4w/i97L/MudS7uLWot6SxkLN4rVyvXKlgq1ylTKdQoVijRJ1cn3SZfJuclaiX2JIEkDiSTIyYjtCJCItMhaSH/IJYgKSDBH18f+B6bHjYe0x11HRkduxxcHAMcqRtQG/YanxpGGuwZmBlDGfEYnBhEGPUXnhdJF/gWphZUFvwVqxVUFQUVqxRcFAQUshNaE/8SqRJVEv0RoBFFEesQjxAzENkPeQ8XD7kOXA76DZMNMw3JDGUM/wuXCzELxApZCu8JggkZCacIOgjNB10H6gZ5BgUGmAUgBbEEOATHA1AD3AJoAu8BfwEIAZAAHACl/zD/u/5I/s/9XP3m/HP8/PuP+xr7qfo1+sb5VPno+Hr4Cfid9zL3yPZc9vP1ivUl9cD0WfT585TzL/PQ8m/yD/K28Vfx/PCh8EXw7O+Y7z7v6+6U7j/u6u2Z7UPt8uyi7FPsA+yw62XrEuvH6nfqKerd6YzpQOn06KToVugK6L3nbecd58vmfuYt5tzljOU65eLkkOQ75OTjjuM44+HihOIr4s7hc+EW4bfgVOD134/fK9/K3mPe+92R3Sjdv9xQ3OPbedsK25jaJ9q12UPZ1Nhd2OjXctf+1ojWFdac1SXVsdQ91MfTTtPd0mjS89GB0Q7RndAt0LzPUM/iznjOEc6qzUfN5syIzCvM0Mt6yybL2MqHyj7K+8m2yXrJPckKydnIqsiCyF3IQMgmyBTIBMj7x/bH+McByA3IH8g5yFrIf8isyNzIF8lYyZvJ6sk9ypjK+cpjy9LLSMzCzEnN0s1izvnOms8/0O3QntFa0hnT4dOv1IDVXNY81yTYD9kB2vva99v73AXeEd8m4D7hWOJ645/kyuX35ivoYOmZ6tjrFu1b7qHv6fAy8n/zzvQg9m/3xPgW+m37wfwX/mz/wgAYAmsDvwQUBmUHtwgHClILngzmDSwPchCyEe8SKRRhFZQWxBftGBUaOBtXHHEdhR6VH6AgpiGjIqEjlCSEJWwmTictKAQp0ymeKmMrHyzXLIYtMi7ULm8vBzCVMB0xnjEZMo0y+jJiM8EzGjRuNLk0ATVANXg1qjXXNf01HjY5Nks2WTZkNmU2ZDZdNk42PDYlNgk26TXCNZk1azU5NQM1xjSJNEc0ADS3M2ozGzPJMnIyGjLAMWExAzGiMDww1y9xLwYvni4xLsYtVy3nLHksByyWKyQrsipAKs8pXSnqKHYoBSiTJyInsSZAJs4lXyXxJIMkFCSoIz0j0yJpIgEimiEzIc0gaSAFIKQfQx/kHoUeKB7MHXAdFx2+HGUcDhy5G2QbEhu+GmsaGxrMGXwZLhngGJMYRxj6F68XZBccF9EWiRY/FvcVrhVmFR0V1hSMFEUU/BO1E20TJBPaEpESRxL+EbURahEfEdMQhhA6EO4Pnw9RDwEPsQ5gDg4OvA1pDRYNwQxsDBcMvwtpCw8LtgpcCgIKpQlJCewIjwgyCNMHcgcTB7EGUAbuBYsFKAXGBGEE/gOYAzQDzwJqAgQCnwE4AdMAbgAHAKL/PP/Y/nP+DP6o/UL93/x6/Bf8tftR++/6jvos+sz5bPkN+a/4Ufj095j3Pffi9oj2L/bX9X/1KPXT9H30KvTW84XzMvPi8pLyQ/L28afxXPEP8cTwe/Aw8Ofvnu9W7xDvye6C7j3u+O2z7W7tKu3m7KPsYOwd7NnrlutT6w/rzOqJ6kbqAeq+6XnpNunw6KroZege6Nfnj+dH5/7mteZq5iDm0+WH5Tnl6+Sb5Evk+uOp41XjAeOs4lXiAOKo4U7h9eCZ4D3g4t+E3ybfx95m3gbepN1C3d/cfNwZ3LTbTtvp2oPaHtq42VLZ7NiF2CDYutdU1/DWjNYo1sTVYtUA1aDUQdTi04bTKtPR0njSItLN0XvRKdHc0JDQRtAA0LzPe888zwDPyc6TzmLONc4KzuTNwc2izYjNcs1gzVLNSc1DzUTNSM1SzWDNdM2MzarNzc30zSLOVM6MzsrODs9Vz6TP+M9R0LDQFtF/0fDRZtLh0mLT6dN11AfVn9U81t7Wh9cz2ObYntlb2h3b5Nuw3IHdWN4y3xLg9eDd4cniuuOt5Kbloeah56Toq+m06sHr0Ozj7ffuDvAo8UTyYfOA9KH1xPbo9wz5MvpY+378pv3N/vX/GwFCAmkDjwS0BdcG+wccCTwKWgt3DJENqQ6/D9IQ4hHwEvoTAxUHFggXBhgAGfUZ5xrVG78cpR2GHmIfOyAPId0hpyJsIywk5ySdJU0m+CaeJz8o2ihwKQAqiyoPK48rCix+LO0sVy27LRkucS7FLhMvWy+eL9wvFDBHMHUwnTDBMN8w+TANMR0xKDEtMS8xLTElMRkxCTH1MN0wwTCgMH0wVTAqMPwvyi+WL14vIi/kLqMuYC4bLtIthy07LewsmyxILPMrnStFK+wqkio2KtkpeykdKb0oXCj8J5onOCfWJnImECatJUkl5ySDJCEkviNcI/oimCI4ItchdyEYIbkgWyD9H6EfRR/qHpEeOB7fHYgdMh3cHIgcNBzhG48bPhvvGqAaUhoEGrkZbRkjGdkYkRhJGAIYvBd2FzEX7BapFmYWJBbiFaAVXxUfFd4UnxRfFCAU4ROjE2QTJhPnEqkSahIsEu0RrxFxETIR8hCzEHQQNBDzD7MPcg8wD+4OrA5qDiYO4w2eDVkNEw3NDIYMPwz3C64LZQsbC9AKhQo5Cu0JnwlRCQMJtAhkCBQIwwdxByAHzQZ6BiYG0gV+BSkF1AR+BCgE0gN7AyQDzQJ1Ah0CxgFuARYBvgBmAA4At/9f/wf/sP5Y/gH+qv1T/fz8pvxQ/Pv7pvtR+/36qfpW+gP6sflg+Q/5vvhu+CD40feD9zb36vae9lP2CPa+9Xb1LfXm9J/0WfQU9M/zi/NH8wXzwvKB8kDyAPLA8YHxQvEE8cfwivBN8BHw1e+Z717vI+/o7q3uc+457v7txO2L7VHtF+3d7KLsaOwt7PPruOt960HrBevJ6ozqT+oS6tTplelW6Rbp1uiU6FPoEOjN54nnRef/5rnmc+Yr5uLlmeVP5QTluORs5B/k0eOC4zLj4uKR4j/i7eGZ4Ubh8eCc4Efg8d+b30Tf7d6V3j7e5t2O3Tbd3tyG3C3c1tt+2ybb0Np52iPaztl52SXZ0tiA2C/Y39eQ10LX9tar1mLWGtbV1ZHVT9UP1dHUldRc1CXU8NO+04/TY9M50xLT79LO0rHSl9KB0m7SXtJS0krSRdJF0kjST9Jb0mrSftKW0rLS0tL30iDTTtOA07fT89My1HfUwNQO1WHVuNUU1nXW2tZE17PXJ9if2BzZndkj2q7aPdvQ22jcBd2l3Ure896h31LgCOHB4X/iQOME5M3kmeVo5jvnEejq6MbppeqH62vsUu087ijvFvAG8fjx7PLi89n00vXM9sf3w/jA+b76vPu7/Lr9uv65/7gAtwG1ArQDsQSuBaoGpQeeCJcJjgqDC3YMaA1YDkUPMRAZEQAS5BLFE6MUfxVXFi0X/xfNGJkZYRolG+UbohxbHRAewR5uHxcgvCBcIfghkCIkI7MjPiTEJEUlwiU7Jq8mHieJJ+8nUCitKAUpWSmoKfIpOCp6Krcq7yojK1IrfiukK8cr5Sv/KxUsJyw0LD4sRCxGLEUsPyw2LCksGiwGLO8r1Su4K5grdCtOKyUr+SrLKpoqZioxKvkpvimCKUMpAynBKH0oNyjwJ6cnXScSJ8UmdyYoJtgliCU2JeQkkSQ9JOkjlSNAI+silSJAIuohlCE+IekgkyA+IOkflB8/H+semB5EHvIdnx1OHf0crBxcHA0cvxtxGyQb2BqMGkEa9xmuGWYZHhnXGJEYTBgHGMQXgRc/F/0WvRZ9Fj0W/xXBFYQVRxULFc8UlBRaFCAU5xOtE3UTPRMFE80SlhJfEigS8hG8EYURTxEZEeMQrRB3EEIQCxDVD58PaQ8yD/sOxA6NDlUOHQ7lDawNdA06DQANxgyMDFEMFQzZC50LYAsiC+QKpgpmCicK5wmmCWUJIwnhCJ4IWggWCNIHjQdIBwIHuwZ0Bi0G5QWdBVUFDAXCBHkELwTlA5oDTwMEA7kCbQIiAtYBigE+AfIApgBaAA4Aw/93/yv/3/6T/kj+/P2x/Wb9HP3R/If8Pfz0+6v7Yvsa+9L6i/pE+v75uPly+S356fil+GL4H/jd95v3Wvca99r2m/Zc9h724fWk9Wj1LPXx9Lb0fPRD9Ar00fOZ82LzK/P08r7yifJT8h7y6vG28YLxTvEb8ejwtfCC8FDwHvDr77nvh+9V7yPv8e6+7ozuWu4n7vTtwe2O7VvtJ+3z7L/siuxV7B/s6euz63vrROsM69Pqmuph6ibq6+mw6XPpN+n56LvofOg96P3nvOd65zjn9eay5m7mKebk5Z7lV+UQ5cjkgOQ45O7jpeNb4xDjxuJ64i/i4+GY4Uzh/+Cz4GfgG+DP34PfN9/s3qHeVt4L3sLdeN0w3ejcoNxa3BTc0NuM20rbCdvJ2oraTdoR2tfZntln2TLZ/9jO2J7YcdhG2B3Y99fT17HXktd111vXRNcw1x7XENcE1/vW9tb01vXW+dYA1wvXGtcs10HXWtd315fXu9fj1w/YPthx2KjY49gh2WTZqtn12UPaldrr2kXbo9sF3Gvc1NxC3bPdKN6h3h7fnt8j4KrgNuHF4Vfi7eKG4yPkw+Rm5Q3mtuZj5xLoxeh66TLq7Oqp62nsK+3v7bbuf+9J8Bbx5PG08obzWfQu9QT22/az94z4ZvlB+h37+fvV/LL9j/5s/0gAJAEBAt0CuQOUBG4FSAYhB/gHzwikCXgKSgsbDOoMtw2DDkwPFBDZEJwRXRIcE9cTkRRHFfsVrBZaFwUYrRhSGfQZkxouG8YbWxzsHHkdAx6KHg0fjB8HIH8g8yBjIdAhOSKeIv4iXCO1IwokXCSqJPQkOiV8Jbol9SUsJl8mjia6JuImBicnJ0QnXid0J4YnlSehJ6onryexJ7AnrCelJ5onjSd9J2snVSc9JyInBSflJsMmniZ3Jk4mIyb2JcclliVjJS8l+CTAJIckTCQQJNIjkyNTIxIj0CKNIkkiBCK+IXghMSHpIKEgWSAQIMYffR8zH+kenx5VHgoewB12HSwd4hyYHE8cBhy9G3QbLBvkGp0aVhoQGsoZhRlAGfwYuBh1GDMY8RewF28XMBfwFrIWdBY3FvoVvhWDFUkVDxXVFJ0UZRQtFPYTwBOKE1UTIBPsErgShRJSEiAS7hG8EYsRWhEqEfoQyhCaEGoQOxAMEN0Prg9/D1APIQ/zDsQOlQ5nDjgOCQ7aDaoNew1LDRwN7Ay7DIsMWgwpDPcLxguUC2ELLgv7CscKkwpfCioK9Qm/CYkJUgkbCeQIrAhzCDoIAQjHB40HUgcXB9wGoAZkBicG6gWsBW4FMAXyBLMEdAQ0BPQDtAN0AzMD8wKyAnACLwLuAawBagEpAecApQBjACEA4P+e/13/G//Z/pj+V/4W/tX9lP1T/RP90/yT/FT8FfzW+5j7Wfsc+976ofpl+in67fmy+Xf5PfkD+cn4kfhY+CD46fey93v3RfcQ99v2p/Zz9j/2DPbZ9af1dvVE9RT14/Sz9IT0VfQm9PfzyfOb827zQfMU8+fyu/KO8mLyNvIL8t/xtPGI8V3xMfEG8dvwr/CE8FjwLfAB8NXvqe9971DvI+/27snum+5t7j/uEO7h7bLtgu1S7SHt8Oy+7IzsWewm7PLrvuuJ61PrHuvn6rDqeOpA6gfqzumU6VrpH+nk6Kjoa+gu6PHns+d05zbn9ua35nfmN+b25bXldOUz5fHkr+Ru5Czk6uOo42bjJOPj4qHiYOIf4t7hnuFe4R/h4OCi4GTgJ+Dr36/fdd873wLfy96U3l7eKt733cbdld1n3TndDt3k3Lzcldxw3E3cLdwO3PHb1tu+26fbk9uC23LbZttb21TbTttM20zbT9tV213badt324nbndu0287b7NsM3DDcV9yB3K7c39wS3UndhN3B3QLeRt6N3tjeJt9338vfI+B+4NzgPuGi4QrideLj4lTjyeNA5LrkOOW45TvmweZK59XnY+j06IjpHuq26lHr7uuO7C/t0+157iHvy+938CTx1PGE8jfz6/Og9Fb1DvbH9oH3PPj3+LT5cfov++37rPxr/Sr+6f6o/2cAJgHlAaQCYgMfBN0EmQVVBg8HyQeCCDkJ8AmlClkLCwy8DGsNGA7EDm4PFhC8EF8RARKgEj4T2RNxFAcVmxUrFroWRRfOF1UY2BhYGdYZURrIGj0brxsdHIkc8RxWHbgdFx5zHsseIR9zH8EfDSBVIJog3CAbIVYhjiHDIfUhJCJPInginSK/It4i+iITIykjPSNNI1ojZSNtI3IjdCN0I3EjayNjI1kjTCM8IysjFyMBI+giziKxIpMicyJQIiwiByLfIbYhiyFfITEhAiHSIKAgbSA5IAMgzR+WH10fJB/qHq8edB44HvsdvR2AHUEdAx3DHIQcRBwEHMQbhBtEGwQbwxqDGkMaAhrCGYMZQxkEGcQYhhhHGAkYyxeNF1AXFBfYFpwWYRYmFuwVshV5FUAVCBXQFJkUYhQtFPcTwhOOE1oTJxP0EsISkRJgEi8S/xHQEaARchFEERYR6RC8EI8QYxA4EAwQ4Q+2D4wPYg84Dw4P5Q67DpIOaQ5ADhgO7w3HDZ4Ndg1NDSUN/AzUDKsMggxZDDAMBwzeC7ULiwthCzcLDQviCrgKjAphCjUKCgrdCbEJhAlWCSkJ+wjMCJ4Ibwg/CA8I3weuB30HTAcaB+gGtgaDBk8GHAboBbQFfwVKBRUF3wSpBHMEPQQGBM8DmANgAykD8QK5AoECSAIQAtcBngFlASwB8wC6AIEASAAPANf/nv9l/yz/8/67/oL+Sv4R/tn9of1q/TL9+/zE/I38V/wh/Ov7tfuA+0v7Fvvi+q76e/pH+hX64vmw+X/5Tvkd+e34vfiN+F74L/gB+NP3pvd590z3IPf09sn2nvZz9kn2H/b19cz1o/V69VL1KvUC9dv0s/SM9Gb0P/QZ9PLzzPOm84DzW/M18w/z6vLE8p/yefJU8i7yCPLi8bzxlvFw8UrxI/H98NbwrvCH8F/wN/AP8Obvve+U72rvQO8W7+vuwO6U7mjuO+4O7uHts+2E7VbtJu337Mbsluxk7DPsAezO65vrZ+sz6//qyuqV6mDqKurz6b3phulO6Rfp3+in6G/oNuj958XnjOdT5xrn4Oan5m7mNeb95cTljOVT5Rvl5OSs5HXkP+QJ5NTjn+Nr4zfjBOPS4qHicOJB4hLi5eG54Y3hY+E64RLh7ODH4KPggeBg4EHgJOAI4O7f1t+/36rfmN+H33jfa99g31jfUd9N30vfS99O31LfWt9j33Dfft+P36Pfud/S3+3fC+As4FDgduCf4Mrg+OAp4V3hlOHN4QniSOKK4s7iFeNf46zj++NN5KLk+uRU5bHlEOZz5tfmP+eo5xXohOj16Gnp3+lX6tLqT+vO60/s0+xY7d/tae707oHvEPCh8DPxx/Fd8vPyjPMm9MH0XfX69Zn2OPfY93r4HPm++WL6Bvuq+0/89fya/UD+5v6M/zEA1gB8ASECxgJrAw8EswRWBfgFmgY6B9oHeQgXCbMJTwrpCoILGQyvDEMN1g1oDvcOhQ8REJsQJBGqES4SsBIwE64TKhSjFBoVjxUCFnIW3xZLF7MXGRh9GN4YPBmYGfEZSBqbGuwaOxuGG88bFhxZHJoc2BwTHUwdgh21HeUdEx4+HmYejB6vHs8e7R4IHyEfNx9LH1wfah93H4AfiB+NH5AfkB+PH4sfhR99H3IfZh9YH0gfNh8iHwwf9R7cHsEepB6GHmceRh4jHv8d2h20HYwdYx05HQ4d4hy0HIYcVxwnHPcbxRuTG2AbLRv5GsQajxpaGiQa7Rm3GYAZSRkRGdoYohhrGDMY+xfDF4sXUxccF+QWrRZ2Fj8WCBbRFZsVZRUvFfoUxRSQFFwUKBT1E8ITjxNdEysT+RLJEpgSaBI5EgoS2xGtEX8RUhElEfkQzRCiEHcQTRAjEPkP0A+nD38PVw8vDwgP4Q67DpQObg5JDiMO/g3ZDbUNkA1sDUgNJA0ADd0MuQyWDHMMTwwsDAkM5gvDC6ALfQtZCzYLEwvvCswKqAqECmAKPAoYCvMJzgmpCYQJXwk5CRMJ7QjHCKAIeQhSCCoIAgjaB7IHiQdgBzYHDAfiBrgGjQZiBjcGCwbfBbMFhgVZBSwF/wTRBKMEdARGBBcE6AO5A4kDWQMpA/kCyQKYAmgCNwIGAtUBpAFzAUEBEAHeAK0AewBKABgA6P+2/4X/U/8i//H+wP6P/l7+Lf79/cz9nP1s/Tz9DP3d/K78f/xQ/CL89PvG+5j7a/s++xH75fq5+o36Yvo3+gz64vm4+Y/5Zfk8+RT57PjE+Jz4dfhO+Cj4Avjc97f3kfdt90j3JPcA99z2ufaW9nP2UPYu9gz26vXI9ab1hfVj9UL1IfUA9d/0v/Se9H30XfQ89Bz0+/Pb87rzmfN481jzN/MW8/Ty0/Kx8pDybvJM8inyB/Lk8cHxnfF58VXxMfEM8ejwwvCd8HbwUPAp8ALw2++z74rvYu857w/v5e677pDuZe467g7u4u217YjtWu0t7f/s0Oyi7HLsQ+wU7OTrtOuD61PrIuvx6sDqjupd6izq+unJ6ZfpZuk06QPp0uih6HDoP+gO6N7nrud/51DnIefz5sXmmOZr5j/mE+bp5b/lleVt5UXlH+X55NTksOSO5GzkTOQs5A7k8ePW47zjo+OM43bjYuNP4z7jLuMg4xTjCeMB4/ri9eLy4vDi8eL04vji/+II4xLjH+Mu4z/jU+No44DjmuO249Xj9uMZ5D7kZuSQ5Lzk6+Qc5VDlhuW+5fjlNeZ05rbm+uZA54jn0+cg6G/owegV6Wvpw+ke6nrq2eo665zrAexo7NHsPO2o7Rfuh+757m3v4+9a8NPwTfHJ8UfyxfJG88fzSvTO9FP12fVh9un2cvf894f4E/mf+Sz6uvpI+9f7Zvz1/IX9FP6k/jT/xf9UAOMAcwEDApICIQOvAz0EywRYBeQFbwb6BoQHDQiVCBwJogknCqoKLQuuCy4MrAwpDaUNHw6XDg4Pgw/3D2gQ2BBHEbMRHRKGEuwSUROzExQUchTOFCgVgBXWFSoWexbKFhcXYheqF/AXNBh1GLUY8hgsGWQZmhnOGf8ZLhpaGoUarRrTGvYaFxs2G1MbbRuGG5wbsBvBG9Eb3xvqG/Qb+xsAHAQcBRwFHAMc/xv5G/Eb6BvcG9AbwRuxG58bjBt4G2IbShsxGxcb+xrfGsEaoRqBGmAaPRoaGvUZ0BmqGYMZWxkyGQgZ3hi0GIgYXBgwGAMY1RenF3kXShcbF+wWvBaMFlwWLBb8FcwVmxVrFToVChXZFKkUeBRIFBgU6BO4E4kTWRMqE/sSzBKeEnASQhIVEugRuxGOEWIRNxELEeAQthCMEGIQOBAPEOcPvw+XD28PSA8iD/sO1g6wDosOZg5CDh4O+g3XDbQNkQ1vDU0NKw0KDekMyAynDIcMZwxGDCcMBwzoC8gLqQuKC2sLTAsuCw8L8ArSCrMKlQp2ClgKOQoaCvwJ3Qm+CZ8JgAlhCUIJIwkDCeMIxAikCIMIYwhCCCIIAQjfB74HnAd6B1gHNgcTB/AGzQapBoUGYQY9BhgG9AXOBakFgwVdBTcFEQXqBMMEnAR0BEwEJAT8A9QDqwOCA1kDMAMHA90CswKJAl8CNQILAuABtgGLAWABNQELAeAAtQCKAF8ANAAJAN//tP+J/17/M/8I/93+s/6I/l7+NP4K/uD9tv2N/WP9Ov0R/ej8wPyX/G/8R/wg/Pj70fuq+4T7Xfs3+xL77PrH+qL6fvpZ+jX6Evru+cv5qfmG+WT5Qvkg+f/43vi9+J34ffhd+D34Hvj+9+D3wfei94T3ZvdI9yr3Dffw9tL2tfaY9nz2X/ZC9ib2Cfbt9dH1tPWY9Xz1X/VD9Sf1CvXu9NH0tfSY9Hv0XvRB9CT0B/Tp88vzrfOP83HzUvMz8xTz9fLV8rXylfJ18lTyM/IR8vDxzvGr8YnxZfFC8R7x+vDW8LHwjPBn8EHwG/D0787vp+9/71jvMO8H79/utu6N7mTuOu4Q7ubtvO2S7WjtPe0S7efsveyS7GfsPOwR7Obru+uQ62XrOusQ6+bqvOqS6mjqP+oW6u7pxume6XfpUOkq6QTp3+i66Jboc+hR6C/oDuju58/nseeU53fnXOdB5yjnEOf55uPmz+a75qnmmOaJ5nvmbuZj5lnmUeZK5kXmQeY/5j/mQOZD5kjmTuZW5mDmbOZ65onmmuat5sLm2eby5g3nKudJ52nnjOex59fnAOgr6Ffohui36OnoHulV6Y3pyOkF6kPqhOrG6gvrUeuZ6+TrMOx+7M3sH+1y7cftHu537tHuLe+L7+rvS/Ct8BHxdvHd8UXyr/Ia84bz8/Ni9NH0QvW09Sf2m/YQ94X3/Pdz+Oz4ZPne+Vj60vpO+8n7RfzB/D79u/04/rX+Mv+v/ywAqQAmAaMBHwKcAhcDkwMOBIkEAwV9BfUFbgblBlwH0gdHCLsILgmgCREKgQrvCl0LyQs0DJ4MBg1tDdMNNw6aDvsOWg+4DxQQbxDIEB8RdRHJERsSaxK5EgYTUROaE+ETJhRpFKoU6RQnFWIVmxXTFQgWPBZtFp0Wyhb2Fh8XRxdtF5AXshfSF/AXCxglGD4YVBhoGHoYixiaGKcYshi8GMMYyRjNGNAY0RjQGM4YyhjFGL4YthisGKAYlBiGGHYYZhhUGEEYLBgXGAAY6BfPF7UXmhd+F2EXRBclFwUX5RbEFqIWgBZdFjkWFBbvFcoVpBV9FVYVLxUHFd8UthSOFGUUOxQSFOgTvhOUE2oTQBMWE+wSwhKXEm0SQxIZEu8RxRGcEXIRSREfEfYQzhClEH0QVRAtEAUQ3g+3D5APag9EDx4P+A7TDq8Oig5mDkIOHw78DdkNtw2UDXMNUQ0wDRAN7wzPDK8MkAxxDFIMMwwVDPcL2Qu8C54LgQtkC0gLKwsPC/MK2Aq8CqAKhQpqCk8KNAoZCv4J4wnJCa4Jkwl5CV4JRAkpCQ4J9AjZCL4IpAiJCG4IUwg4CBwIAQjlB8oHrgeSB3YHWgc9ByEHBAfnBskGrAaOBnAGUgY0BhUG9wXYBbgFmQV5BVkFOQUZBfgE1wS2BJUEcwRSBDAEDQTrA8gDpgODA18DPAMZA/UC0QKtAokCZAJAAhsC9wHSAa0BiAFjAT4BGAHzAM4AqACDAF0AOAASAO7/yf+j/37/Wf8z/w7/6f7E/p/+e/5W/jH+Df7p/cX9of19/Vn9Nv0T/fD8zfyq/Ij8ZvxE/CL8APzf+777nft9+137PPsd+/363vq/+qD6gvpj+kX6KPoK+u350Pmz+Zf5evle+UP5J/kM+fD41vi7+KD4hvhs+FL4OPge+AT46/fS97j3n/eG9233Vfc89yP3Cvfy9tn2wfao9o/2d/Ze9kX2LfYU9vv14vXJ9bD1lvV99WP1SfUw9RX1+/Th9Mb0q/SQ9HX0WfQ+9CL0BfTp88zzr/OS83TzVvM48xrz+/Lc8r3ynfJ98l3yPPIc8vvx2fG48ZbxdPFR8S/xDPHo8MXwofB+8FrwNfAR8OzvyO+j737vWe807w7v6e7E7p7uee5T7i7uCe7j7b7tme107VDtK+0H7ePsv+yb7HjsVewz7BDs7+vN663rjOtt603rL+sR6/Pq1+q76p/qhepr6lPqO+oj6g3q+Onk6dDpvumt6Z3pjumA6XPpaOld6VTpTOlG6UHpPek66TnpOuk76T/pQ+lJ6VHpWull6XLpf+mP6aDps+nH6d3p9ekO6irqRupl6oXqp+rK6vDqF+s/62rrluvE6/PrJexY7Izsw+z77DXtcO2t7eztLO5u7rHu9+4974Xvz+8a8GfwtfAF8VbxqPH88VHyqPL/8ljzsvMO9Gr0yPQm9Yb15/VI9qv2Dvdz99j3Pvil+Az5dPnd+Uf6sPob+4b78ftd/Mn8Nf2h/Q7+e/7o/lX/wv8uAJsACAF0AeEBTQK5AiQDkAP6A2UEzwQ4BaEFCQZwBtcGPQeiBwYIagjMCC4JjwnuCU0KqwoHC2ILvAsVDG0MwwwYDWwNvw0QDl8OrQ76DkUPjw/YDx4QZBCnEOkQKhFpEaYR4REbElQSihK/EvISJBNUE4ITrxPZEwIUKhRQFHMUlhS2FNUU8xQOFSgVQBVXFWwVfxWRFaEVsBW9FcgV0hXbFeIV5xXrFe4V7xXvFe0V6hXmFeAV2RXRFcgVvRWxFaQVlhWHFXcVZRVTFUAVKxUWFQAV6RTRFLgUnxSFFGoUThQyFBUU9xPZE7oTmhN7E1oTORMYE/YS1BKyEo8SbBJJEiUSAhLeEboRlRFxEUwRKBEDEd4QuhCVEHAQSxAnEAIQ3Q+5D5UPcA9MDygPBQ/hDr4Omg53DlUOMg4QDu4NzA2qDYkNaA1HDScNBw3nDMcMqAyJDGoMTAwuDBAM8gvVC7gLmwt/C2MLRwsrCxAL9QraCsAKpQqLCnEKWAo+CiUKDArzCdoJwgmpCZEJeQlhCUkJMgkaCQMJ6wjUCL0IpQiOCHcIYAhJCDEIGggDCOwH1Qe9B6YHjwd3B2AHSAcwBxkHAQfpBtAGuAagBocGbgZVBjwGIwYKBvAF1gW8BaIFiAVtBVMFOAUdBQEF5gTKBK4EkgR2BFoEPQQgBAME5gPIA6sDjQNvA1ADMgMUA/UC1gK3ApgCeQJZAjoCGgL6AdoBugGaAXoBWgE6ARkB+QDYALgAlwB3AFYANQAVAPX/1f+0/5P/c/9T/zL/Ev/y/tL+sf6S/nL+Uv4y/hP+8/3U/bX9lv14/Vn9O/0c/f784PzD/KX8iPxr/E78MfwV/Pj73PvB+6X7ivtu+1T7Ofse+wT76vrQ+rf6nfqE+mv6Uvo6+iH6Cfrx+dn5wfmq+ZP5fPll+U75N/kh+Qr59Pje+Mj4svic+Ib4cPhb+EX4MPga+AX47/fa98T3r/ea94T3b/dZ90P3LvcY9wL37PbW9sD2qvaT9n32ZvZQ9jn2IfYK9vP12/XD9av1k/V69WL1SfUv9Rb1/PTj9Mn0rvSU9Hn0XvRC9Cf0C/Tv89LztvOZ83zzX/NB8yPzBfPn8snyqvKL8mzyTfIt8g7y7vHO8a7xjvFu8U7xLfEN8ezwzPCr8IvwavBK8CnwCfDo78jvqO+I72jvSO8p7wnv6u7M7q3uj+5x7lPuNu4a7v3t4e3G7avtke137V7tRe0t7Rbt/+zp7NTsv+yr7Jjshux17GTsVexG7DjsK+wg7BXsC+wC7Pvr9Ovv6+vr6Ovm6+Xr5evn6+rr7uv06/vrA+wM7BfsI+wx7EDsUOxi7HXsiuyg7Ljs0Ozr7AftJO1D7WPthe2o7c3t8+0b7kTub+6b7sju9+4o71rvje/C7/jvMPBp8KPw3/Ac8VrxmvHb8R3yYfKl8uvyM/N788XzD/Rb9Kj09vRF9ZX15vU49ov23vYz94j33vc1+I345vg/+Zj58/lO+qn6Bfth+777G/x5/Nf8Nf2T/fL9UP6v/g7/bf/M/yoAiQDoAEcBpQEEAmICwAIdA3oD1wMzBI8E6gRFBZ8F+QVSBqoGAgdZB68HBAhZCKwI/whRCaIJ8QlACo4K2wonC3ELuwsDDEoMkAzVDBgNWg2bDdsNGQ5WDpIOzA4FDz0Pcw+oD9sPDRA+EG0QmhDHEPEQGxFCEWkRjhGxEdMR8xESEjASTBJnEoASmBKuEsMS1xLpEvoSCRMXEyQTLxM5E0ETSRNPE1MTVxNZE1oTWhNZE1YTUhNOE0gTQRM5EzATJRMaEw4TARPzEuQS1BLEErISoBKNEnkSZRJPEjkSIxILEvMR2xHCEagRjhFzEVgRPBEgEQQR5xDKEKwQjxBwEFIQMxAVEPUP1g+3D5cPeA9YDzgPGA/4DtgOuA6YDngOWA44DhgO+A3YDbgNmQ15DVoNOw0cDf0M3gzADKIMgwxmDEgMKgwNDPAL0wu3C5sLfgtjC0cLLAsRC/YK2wrBCqcKjQp0CloKQQopChAK+AngCcgJsAmZCYEJaglTCT0JJgkQCfoI5AjOCLkIowiOCHkIZAhPCDoIJQgRCPwH6AfTB78HqweXB4IHbgdaB0YHMgcdBwkH9QbhBswGuAakBo8GewZmBlEGPAYnBhIG/QXoBdMFvQWoBZIFfAVmBVAFOgUjBQwF9gTfBMgEsASZBIEEaQRRBDkEIQQIBPAD1wO+A6UDiwNyA1gDPgMkAwoD8ALVArsCoAKFAmoCTwI0AhgC/QHhAcYBqgGOAXIBVgE6AR4BAgHlAMkArQCQAHQAVwA7AB8AAgDn/8r/rv+S/3X/Wf89/yH/Bf/p/s3+sf6V/nr+Xv5D/if+DP7x/db9u/2h/Yb9bP1S/Tj9Hv0E/ev80fy4/J/8h/xu/Fb8Pfwl/A389vve+8f7sPuZ+4L7bPtV+z/7KfsU+/766frT+r76qfqU+oD6a/pX+kP6L/ob+gf68/ng+cz5ufmm+ZP5gPlt+Vr5R/k0+SH5Dvn8+On41vjE+LH4nviM+Hn4ZvhT+ED4Lfga+Af49Pfh9873uven95P3f/dr91f3Q/cu9xr3Bffw9tv2xvax9pv2hfZv9ln2Q/Ys9hX2/vXn9c/1uPWg9Yj1b/VX9T71JfUM9fL02fS/9KX0i/Rw9Fb0O/Qg9AX06vPP87Pzl/N882DzRPMo8wvz7/LT8rfymvJ+8mHyRfIp8gzy8PHU8bfxm/F/8WTxSPEs8RHx9vDb8MHwpvCM8HLwWfBA8CfwDvD279/vyO+x75vvhe9w71vvR+807yHvD+/97uzu3O7N7r7usO6j7pbui+6A7nbube5l7l7uWO5S7k7uS+5J7kfuR+5I7kruTe5R7lbuXO5k7mzudu6B7o3um+6p7rnuyu7c7vDuBO8a7zLvSu9k73/vm++579jv+O8Z8DzwYPCF8Kzw1PD98CfxUvF/8a3x3PEN8j7ycfKl8tryEfNI84HzuvP18zH0bvSs9Ov0K/Vs9a718PU09nn2vvYF90z3lPfd9yf4cfi8+Af5VPmh+e75PPqL+tr6Kft6+8r7G/xs/L38D/1h/bP9Bv5Y/qv+/v5R/6T/9v9IAJsA7gBAAZMB5QE3AokC2gIrA3wDzAMcBGwEuwQKBVgFpQXyBT4GigbVBh8HaQeyB/oHQQiHCM0IEQlVCZgJ2gkbClsKmgrYChULUQuMC8UL/gs2DGwMoQzVDAgNOg1rDZoNyA31DSEOSw50DpwOww7oDg0PLw9RD3IPkQ+vD8sP5w8BEBkQMRBHEFwQcBCDEJQQpRC0EMEQzhDZEOQQ7RD1EPsQAREGEQkRDBENEQ0RDRELEQgRBBEAEfoQ8xDsEOQQ2hDQEMUQuhCtEKAQkhCDEHMQYxBSEEEQLhAcEAgQ9A/gD8sPtQ+fD4gPcg9aD0IPKg8SD/kO4A7GDqwOkg54Dl0OQg4nDgwO8Q3WDboNng2DDWcNSw0vDRMN9wzbDL8MowyHDGsMTww0DBgM/AvhC8YLqguPC3QLWgs/CyULCgvwCtYKvAqjCooKcApXCj8KJgoOCvYJ3gnGCa8JlwmACWoJUwk9CScJEQn7COUI0Ai7CKYIkQh9CGgIVAhACCwIGQgFCPIH3wfMB7kHpgeTB4EHbgdcB0oHOAcmBxQHAgfwBt4GzAa7BqkGlwaGBnQGYgZRBj8GLgYcBgoG+AXnBdUFwwWxBZ8FjQV7BWgFVgVEBTEFHgUMBfkE5gTTBL8ErASZBIUEcQRdBEkENQQhBAwE+APjA84DuQOkA44DeQNjA00DNwMhAwsD9ALeAscCsAKaAoICawJUAj0CJQINAvYB3gHGAa4BlgF9AWUBTQE0ARwBAwHqANIAuQCgAIgAbwBWAD0AJAAMAPT/2//C/6n/kf94/1//R/8u/xb//f7l/s3+tf6d/oX+bf5V/j3+Jv4O/vf94P3J/bL9m/2E/W79WP1B/Sv9Ff0A/er81fy//Kr8lfyB/Gz8WPxD/C/8G/wH/PT74PvN+7r7p/uU+4H7b/tc+0r7OPsm+xT7Avvx+t/6zvq9+qz6m/qK+nn6aPpX+kf6Nvol+hX6Bfr0+eT50/nD+bP5ovmS+YL5cvlh+VH5QPkw+R/5D/n++O343fjM+Lv4qviZ+If4dvhl+FP4Qfgv+B34C/j59+b31PfB9673m/eH93T3YPdM9zj3JPcQ9/v25vbR9rz2p/aR9nz2ZvZQ9jn2I/YM9vb13/XI9bD1mfWB9Wr1UvU69SL1CvXx9Nn0wfSo9I/0d/Re9EX0LPQU9Pvz4vPJ87HzmPN/82fzTvM28x7zBfPt8tbyvvKn8o/yePJi8kvyNfIf8gny9PHf8cvxt/Gj8Y/xffFq8VjxR/E28SXxFfEG8ffw6fDc8M/ww/C38KzwovCZ8JDwiPCB8HrwdfBw8GzwafBn8GbwZvBm8GjwavBt8HLwd/B98IXwjfCW8KHwrPC48Mbw1PDk8PXwBvEZ8S3xQvFY8W/xiPGh8bzx1/H08RLyMfJR8nLylPK48tzyAfMo81DzePOi883z+fMm9FP0gvSy9OP0FfVI9Xv1sPXm9Rz2U/aL9sT2/vY593T3sffu9yv4avip+On4Kflq+az57vkx+nT6uPr8+kH7hvvL+xH8WPye/OX8LP10/bv9A/5L/pP+3P4k/2z/tf/9/0QAjQDVAB0BZQGtAfQBPAKDAsoCEANWA5wD4gMnBGsErwTzBDYFeQW7Bf0FPgZ+Br0G/AY7B3gHtQfxBy0IZwihCNoIEglJCX8JtQnpCR0KUAqBCrIK4goRCz4LawuXC8IL6wsUDDsMYgyHDKwMzwzxDBINMg1RDW8NjA2oDcIN3A30DQsOIQ43DksOXg5vDoAOkA6fDqwOuQ7EDs8O2A7hDugO7w71DvkO/Q7/DgEPAg8CDwEP/w78DvkO9Q7vDukO4w7bDtMOyg7ADrYOqg6fDpIOhQ53DmkOWg5LDjsOKg4ZDggO9g3jDdANvQ2pDZUNgQ1sDVcNQQ0rDRUN/wzoDNIMuwyjDIwMdQxdDEUMLQwVDP0L5AvMC7QLmwuDC2sLUgs6CyELCQvwCtgKwAqoCpAKeApgCkgKMAoZCgEK6gnTCbwJpQmOCXgJYQlLCTUJHwkKCfQI3wjKCLUIoAiMCHcIYwhPCDsIKAgUCAEI7gfbB8gHtgekB5EHfwduB1wHSgc5BygHFwcGB/UG5AbUBsMGswajBpIGggZyBmIGUwZDBjMGJAYUBgUG9QXmBdYFxwW3BagFmQWJBXoFagVbBUsFPAUsBR0FDQX9BO4E3gTOBL4ErgSeBI4EfQRtBFwETAQ7BCoEGQQIBPcD5gPUA8MDsQOfA40DewNpA1cDRQMyAx8DDQP6AucC0wLAAq0CmQKFAnECXgJKAjUCIQINAvgB5AHPAboBpQGRAXwBZgFRATwBJwERAfwA5wDRALwApgCQAHsAZQBPADoAJAAOAPr/5P/O/7n/o/+O/3j/Y/9N/zj/Iv8N//j+4/7O/rn+pP6P/nr+Zv5R/j3+Kf4U/gD+7P3Z/cX9sf2e/Yv9d/1k/VH9P/0s/Rr9B/31/OP80fy//K78nPyL/Hn8aPxX/Ef8Nvwl/BX8Bfz1++X71fvF+7X7pvuW+4f7ePtp+1r7S/s8+y37HvsQ+wH78vrk+tb6x/q5+qv6nPqO+oD6cfpj+lX6R/o4+ir6HPoO+v/58fni+dT5xfm2+aj5mfmK+Xv5bPld+U35Pvku+R/5D/n/+O/43/jP+L74rvid+Iz4e/hq+Fn4R/g1+CT4Evj/9+332/fI97X3oveP93z3aPdV90H3LfcZ9wX38fbc9sj2s/ae9or2dfZf9kr2NfYg9gr29fXf9cr1tPWe9Yn1c/Vd9Uj1MvUc9Qf18fTc9Mf0svSc9If0c/Re9En0NfQh9A30+fPm89Lzv/Ot85rziPN382XzVPND8zPzI/MU8wXz9vLo8tryzfLB8rXyqfKe8pTyivKB8njycPJp8mLyXPJX8lLyT/JL8knySPJH8kfyR/JJ8kvyT/JT8ljyXfJk8mzydPJ98ojyk/Kf8qzyufLI8tjy6fL68g3zIPM180rzYfN485DzqvPE89/z+/MY9Df0VvR19Jb0uPTb9P/0I/VJ9W/1lvW+9ef1EfY89mj2lPbB9u/2HvdO9373r/fh9xP4R/h7+K/45Pga+VH5iPnA+fj5Mfpq+qT63voZ+1T7kPvM+wj8RfyC/L/8/fw7/Xn9t/32/TT+c/6y/vH+Mf9w/6//7v8tAGwAqwDqACkBaAGmAeUBIwJhAp4C3AIZA1YDkgPOAwoERQSABLsE9QQuBWcFnwXXBQ4GRQZ7BrEG5QYaB00HgAeyB+MHFAhECHMIoQjOCPsIJwlSCXwJpQnOCfUJHApCCmcKiwquCtAK8QoSCzELUAttC4oLpQvAC9oL8gsKDCEMNwxMDGAMcwyFDJcMpwy2DMUM0gzfDOoM9Qz/DAgNEA0XDR0NIw0oDSsNLg0xDTINMg0yDTENMA0tDSoNJg0hDRwNFg0PDQgNAA33DO4M5AzaDM8Mwwy3DKsMngyQDIIMdAxlDFYMRgw2DCUMFAwDDPEL4AvNC7sLqAuVC4ILbgtbC0cLMwseCwoL9QrhCswKtwqiCo0KeApiCk0KOAoiCg0K+AniCc0JuAmiCY0JeAljCU4JOQkkCQ8J+gjmCNEIvQioCJQIgAhsCFkIRQgyCB4ICwj4B+UH0wfAB64HnAeKB3gHZgdVB0MHMgchBxAH/wbvBt4Gzga+Bq4GngaPBn8GcAZhBlEGQgY0BiUGFgYIBvkF6wXdBc4FwAWyBaQFlwWJBXsFbQVgBVIFRQU3BSoFHAUPBQEF9ATmBNkEywS+BLAEowSVBIgEegRsBF8EUQRDBDUEJwQZBAsE/QPuA+AD0gPDA7QDpgOXA4gDeQNqA1oDSwM8AywDHAMNA/0C7QLdAswCvAKsApsCigJ5AmkCWAJGAjUCJAISAgEC7wHeAcwBugGoAZYBhAFyAV8BTQE6ASgBFQEDAfAA3QDLALgApQCSAH8AbABZAEcANAAhAA4A/P/p/9b/w/+w/53/iv94/2X/Uv9A/y3/Gv8I//b+4/7R/r/+rf6b/on+d/5l/lP+Qv4w/h/+Dv79/ez92/3K/bn9qf2Y/Yj9eP1o/Vj9SP04/Sn9Gf0K/fv86/zd/M78v/yw/KL8k/yF/Hf8afxb/E38QPwy/CT8F/wK/Pz77/vi+9X7yPu7+677ovuV+4j7fPtv+2L7VvtJ+z37MPsk+xj7C/v/+vL65vrZ+s36wPq0+qf6mvqN+oH6dPpn+lr6TfpA+jP6JfoY+gr6/fnv+eH50/nF+bf5qfma+Yz5fflu+V/5UPlB+TL5IvkT+QP58/jj+NP4w/iy+KL4kfiA+G/4XvhN+Dv4KvgY+Ab49Pfi99D3vves95n3h/d092L3T/c89yr3F/cE9/H23vbL9rj2pfaS9n/2bfZa9kf2NPYi9g/2/fXq9dj1xvW09aL1kfV/9W71XfVM9Tz1K/Ub9Qv1/PTt9N70z/TB9LP0pfSY9Iv0f/Rz9Gj0XPRS9Ej0PvQ19Cz0JPQd9Bb0D/QJ9AT0//P78/jz9fPz8/Hz8PPw8/Hz8vP08/fz+vP+8wP0CfQP9Bb0HvQn9DD0OvRG9FH0XvRs9Hr0ifSZ9Kr0vPTO9OH09vQL9SD1N/VO9Wf1gPWa9bX10PXt9Qr2KPZH9mb2h/ao9sr27fYQ9zX3Wvd/96b3zff19x74R/hx+Jv4x/jz+B/5TPl6+aj51/kG+jb6Z/qY+sn6+/ot+2D7k/vH+/r7L/xj/Jj8zfwD/Tn9b/2l/dv9Ev5J/n/+t/7u/iX/XP+T/8v/AQA4AG8ApwDeABUBSwGCAbkB7wElAlsCkQLGAvsCMANkA5kDzAMABDMEZQSXBMkE+gQrBVsFiwW6BekFFwZEBnEGnQbJBvQGHwdIB3EHmgfBB+gHDwg0CFkIfQigCMMI5QgGCSYJRQlkCYIJnwm7CdcJ8QkLCiQKPApTCmoKgAqUCqgKvArOCt8K8AoACw8LHQsrCzcLQwtOC1kLYgtrC3MLeguAC4YLiwuPC5ILlQuXC5gLmQuZC5gLlguUC5ILjguKC4YLgQt7C3ULbgtmC14LVgtNC0MLOQsvCyQLGQsNCwEL9ArnCtoKzAq+CrAKoQqSCoMKdApkClQKQwozCiIKEQoACu4J3QnLCbkJpwmVCYMJcQlfCUwJOgknCRQJAgnvCNwIygi3CKQIkgh/CGwIWghHCDUIIwgQCP4H7AfaB8gHtgekB5IHgQdvB14HTQc8BysHGgcJB/kG6QbYBsgGuAaoBpkGiQZ6BmoGWwZMBj0GLwYgBhIGAwb1BecF2QXMBb4FsAWjBZYFiQV7BW4FYgVVBUgFPAUvBSMFFgUKBf4E8gTlBNkEzQTBBLYEqgSeBJIEhgR6BG8EYwRXBEsEQAQ0BCgEHAQQBAQE+QPtA+ED1QPJA7wDsAOkA5gDiwN/A3IDZgNZA0wDQAMzAyYDGQMMA/4C8QLkAtYCyAK7Aq0CnwKRAoMCdQJmAlgCSQI7AiwCHQIOAgAC8AHhAdIBwwGzAaQBlAGFAXUBZQFVAUUBNQElARUBBQH1AOQA1ADEALMAowCTAIIAcgBhAFAAQAAvAB8ADgD//+7/3f/N/7z/rP+b/4v/e/9q/1r/Sv85/yn/Gf8J//n+6f7Z/sr+uv6q/pv+i/58/m3+Xf5O/j/+MP4i/hP+BP72/ef92f3L/b39r/2h/ZP9hf14/Wr9Xf1Q/UP9Nv0p/Rz9D/0D/fb86vzd/NH8xfy5/K38ofyV/Ir8fvxz/Gf8XPxQ/EX8Ovwv/CP8GPwN/AL89/vs++H71vvL+8H7tvur+6D7lfuK+3/7dPtp+177U/tI+z37Mvsn+xv7EPsF+/n67vri+tf6y/q/+rP6p/qb+o/6gvp2+mn6XfpQ+kP6Nvop+hz6D/oB+vP55vnY+cr5vPmu+Z/5kfmC+XT5ZflW+Uf5OPkp+Rn5Cvn6+Ov42/jL+Lv4q/ib+Iv4e/hq+Fr4Svg5+Cn4GPgI+Pf35/fW98X3tfek95T3g/dz92P3UvdC9zL3IvcS9wL38/bj9tT2xfa19qf2mPaJ9nv2bfZf9lL2RPY39iv2HvYS9gb2+/Xw9eX12vXQ9cf1vfW09az1pPWc9ZX1j/WJ9YP1fvV59XX1cvVu9Wz1avVp9Wj1aPVo9Wn1a/Vt9XD1dPV49X31gvWJ9Y/1l/Wf9aj1svW89cf10/Xf9ez1+vUJ9hj2KPY59kv2XfZw9oT2mPat9sP22vbx9gn3Ivc791X3cPeM96j3xffi9wH4H/g/+F/4gPii+MT45vgK+S75Uvl3+Z35w/nq+RH6Ofpi+or6tPrd+gj7Mvtd+4n7tfvh+w78O/xo/JX8w/zx/CD9T/1+/a393P0M/jv+a/6b/sv++/4s/1z/jP+9/+3/HABNAH0ArQDdAA0BPQFtAZ0BzAH7ASoCWQKIArYC5AISAz8DbAOZA8YD8gMdBEkEcwSeBMgE8QQaBUMFawWTBboF4AUGBisGUAZ1BpgGuwbeBgAHIQdBB2EHgQefB70H2gf3BxMILghJCGMIfAiUCKwIwwjZCO8IBAkYCSsJPglQCWEJcgmCCZEJnwmtCboJxgnSCd0J5wnwCfkJAQoJCg8KFQobCiAKJAonCioKLAouCi8KLwovCi4KLQorCigKJQoiCh4KGQoUCg4KCAoCCvsJ8wnrCeMJ2gnRCccJvQmzCagJnQmSCYYJegluCWEJVQlHCToJLAkfCRAJAgn0COUI1gjHCLgIqQiZCIkIeghqCFoISgg6CCoIGggJCPkH6QfYB8gHuAenB5cHhwd2B2YHVgdGBzYHJQcVBwUH9gbmBtYGxga3BqcGmAaJBnoGawZcBk0GPgYvBiEGEwYEBvYF6AXaBc0FvwWxBaQFlwWKBX0FcAVjBVYFSgU9BTEFJQUZBQ0FAQX1BOoE3gTTBMcEvASxBKYEmwSQBIUEegRvBGUEWgRPBEUEOgQwBCUEGwQRBAYE/APyA+cD3QPTA8gDvgO0A6kDnwOVA4oDgAN2A2sDYQNWA0sDQQM2AysDIQMWAwsDAAP1AuoC3gLTAsgCvAKxAqUCmgKOAoICdgJqAl4CUgJGAjoCLQIhAhQCCAL7Ae4B4QHUAccBugGtAaABkgGFAXcBagFcAU4BQAEzASUBFwEJAfsA7ADeANAAwgC0AKUAlwCIAHoAbABdAE8AQAAyACMAFQAGAPn/6v/c/83/v/+w/6L/lP+F/3f/af9b/0z/Pv8w/yL/FP8G//j+6/7d/s/+wv60/qf+mf6M/n/+cv5l/lj+S/4+/jL+Jf4Z/gz+AP70/ej92/3Q/cT9uP2s/aH9lf2K/X/9dP1o/V39Uv1I/T39Mv0o/R39E/0I/f789Pzq/OD81fzL/ML8uPyu/KT8mvyR/If8ffx0/Gr8YfxX/E38RPw6/DH8J/we/BT8C/wB/Pj77vvk+9v70fvH+737s/uq+6D7lvuL+4H7d/tt+2L7WPtN+0P7OPst+yP7GPsM+wH79vrr+t/61PrI+rz6sPqk+pj6jPqA+nP6Z/pa+k36Qfo0+if6GvoM+v/58vnk+db5yfm7+a35n/mR+YP5dfln+Vn5Svk8+S75H/kR+QL59Pjl+Nf4yPi6+Kv4nfiO+ID4cvhk+FX4R/g5+Cv4HfgQ+AL49ffn99r3zffA97P3p/eb9473g/d392v3YPdV90v3QPc29yz3I/cZ9xH3CPcA9/j28fbp9uP23PbX9tH2zPbH9sP2wPa89rn2t/a19rT2s/az9rP2tPa19rf2ufa89sD2xPbJ9s721Pba9uH26fbx9vr2A/cN9xj3I/cv9zz3SfdX92X3dPeE95T3pfe398n33Pfv9wT4GPgu+ET4Wvhy+In4ovi7+NX47/gK+SX5Qfld+Xr5mPm2+dX59PkU+jT6Vfp2+pj6uvrd+gD7I/tH+2v7kPu1+9v7Afwn/E38dPyb/MP86/wT/Tv9ZP2M/bX93v0I/jH+W/6F/q/+2f4D/y3/V/+B/6z/1v8AACoAVAB+AKgA0wD9ACYBUAF6AaMBzAH2AR4CRwJwApgCwALnAg8DNgNdA4MDqQPPA/QDGQQ+BGIEhgSpBMwE7wQRBTIFUwV0BZQFtAXTBfEFDwYtBkoGZgaCBp0GuAbSBusGBAccBzQHSwdiB3cHjQehB7UHyQfbB+4H/wcQCCAIMAg/CE0IWwhoCHUIgAiMCJYIoAiqCLIIuwjCCMkI0AjVCNsI3wjjCOcI6gjsCO4I7wjwCPEI8AjwCO4I7QjqCOgI5AjhCN0I2AjTCM4IyAjCCLsItAitCKUInQiVCIwIgwh6CHAIZghcCFEIRwg8CDAIJQgZCA0IAQj1B+gH3AfPB8IHtAenB5oHjAd/B3EHYwdVB0cHOQcrBx0HDgcAB/IG5AbVBscGuQaqBpwGjgaABnEGYwZVBkcGOQYrBh0GDwYBBvQF5gXZBcsFvgWwBaMFlgWJBXwFbwVjBVYFSgU9BTEFJQUZBQ0FAQX1BOoE3gTTBMgEvASxBKYEmwSRBIYEewRxBGcEXARSBEgEPgQ0BCoEIAQWBA0EAwT6A/AD5wPdA9QDywPBA7gDrwOmA50DlAOLA4IDeQNwA2cDXQNUA0sDQgM5AzADJwMeAxUDDAMDA/oC8ALnAt4C1QLLAsICuAKvAqUCmwKSAogCfgJ0AmoCYAJWAkwCQgI4Ai0CIwIYAg4CAwL4Ae0B4gHYAcwBwQG2AasBoAGUAYkBfQFyAWYBWgFOAUIBNwErAR8BEgEGAfoA7gDiANUAyQC8ALAAowCXAIoAfgBxAGQAWABLAD8AMgAlABgADAAAAPP/5//a/83/wf+0/6j/m/+O/4L/dv9p/13/UP9E/zj/LP8f/xP/B//7/u/+5P7Y/sz+wP61/qn+nv6S/of+fP5x/mb+W/5Q/kX+Ov4w/iX+G/4Q/gb+/P3y/ef93f3U/cr9wP22/a39o/2a/ZD9h/1+/XX9a/1i/Vn9UP1I/T/9Nv0t/SX9HP0T/Qv9Av36/PH86fzg/Nj80PzH/L/8t/yu/Kb8nvyV/I38hfx8/HT8a/xj/Fr8UvxJ/EH8OPwv/Cf8HvwV/Az8A/z6+/H76Pvf+9X7zPvD+7n7r/um+5z7kvuI+377dPtq+1/7VftL+0D7Nfsq+yD7FfsK+/768/ro+tz60frF+rr6rvqi+pb6ivp++nL6ZvpZ+k36Qfo0+ij6G/oP+gL69vnp+dz50PnD+bb5qvmd+ZD5hPl3+Wr5XvlR+UX5Ofks+SD5FPkI+fz48Pjl+Nn4zvjC+Lf4rPii+Jf4jfiC+Hj4bvhl+Fz4UvhK+EH4Ofgx+Cn4Ifga+BP4DfgG+AH4+/f29/H37ffp9+X34vff99z32vfZ99f31/fW99f31/fY99r33Pfe9+H35ffp9+738/f49/73BfgM+BT4HPgl+C74OPhC+E34WPhk+HH4fviM+Jr4qfi4+Mj42fjp+Pv4Dfkg+TP5R/lb+XD5hfmb+bH5yPnf+ff5EPoo+kL6XPp2+pH6rPrI+uT6APsd+zv7WPt3+5X7tPvU+/P7E/w0/FX8dvyX/Ln82/z9/B/9Qv1l/Yj9rP3P/fP9F/47/mD+hP6p/s3+8v4X/zz/Yf+G/6v/0P/1/xkAPgBjAIgArQDSAPYAGwE/AWQBiAGsAdAB8wEXAjoCXQKAAqMCxQLnAgkDKgNLA2wDjQOtA80D7AMLBCoESARmBIQEoQS9BNoE9gQRBSwFRgVgBXoFkwWrBcMF2wXyBQkGHwY0BkkGXgZxBoUGmAaqBrwGzQbeBu4G/QYMBxsHKQc2B0MHTwdbB2YHcQd7B4QHjgeWB54HpQesB7MHuQe+B8MHxwfLB84H0QfTB9UH1wfYB9gH2AfYB9cH1gfUB9IHzwfMB8kHxQfBB7wHuAeyB60HpwehB5oHkweMB4UHfQd1B20HZAdbB1IHSQc/BzYHLAchBxcHDQcCB/cG7AbhBtYGyga+BrMGpwabBo8GgwZ3BmsGXgZSBkYGOQYtBiAGFAYHBvsF7gXiBdUFyQW8BbAFowWXBYsFfgVyBWYFWgVOBUEFNQUqBR4FEgUGBfsE7wTkBNgEzQTCBLcErAShBJYEiwSBBHYEbARiBFcETQRDBDkELwQlBBwEEgQJBP8D9gPtA+QD2gPRA8kDwAO3A64DpgOdA5QDjAOEA3sDcwNrA2IDWgNSA0oDQgM6AzIDKgMiAxoDEgMKAwID+wLzAusC4wLbAtMCywLDArsCswKrAqMCmwKTAosCgwJ7AnMCagJiAloCUQJJAkACOAIvAiYCHgIVAgwCAwL6AfEB6AHfAdYBzAHDAboBsAGnAZ0BkwGKAYABdgFsAWIBWAFOAUQBOgEvASUBGwEQAQYB+wDwAOYA2wDQAMYAuwCwAKUAmgCPAIQAeQBuAGMAWABNAEIANwAsACEAFgALAAAA9f/q/9//1P/J/77/s/+o/53/kv+H/3z/cf9n/1z/Uf9G/zz/Mf8n/xz/Ev8H//3+8/7o/t7+1P7K/sD+tv6t/qP+mf6P/ob+fP5z/mr+YP5X/k7+Rf48/jP+Kv4i/hn+EP4I/v/99/3v/eb93v3W/c79xv2+/bb9rv2m/Z79l/2P/Yf9gP14/XD9af1i/Vr9U/1L/UT9Pf01/S79J/0f/Rj9Ef0J/QL9+/z0/Oz85fzd/Nb8z/zH/MD8uPyx/Kn8ofya/JL8ivyC/Hv8c/xr/GP8WvxS/Er8Qvw5/DH8KPwg/Bf8DvwF/Pz78/vq++H72PvO+8X7vPuy+6j7n/uV+4v7gft3+237YvtY+077Q/s5+y77JPsZ+w77BPv5+u764/rY+s36wvq3+qz6ofqW+ov6gPp1+mn6XvpT+kj6Pfoy+if6HPoS+gf6/Pny+ef53PnS+cj5vvm0+ar5oPmW+Y35g/l6+XH5aPlg+Vf5T/lH+T/5N/kw+Sn5Ivkb+RX5D/kJ+QP5/vj5+PT48Pjs+Oj45fji+N/43fjb+Nn42PjX+Nf41/jX+Nj42fjb+N343/ji+OX46fjt+PL49/j9+AP5CfkQ+Rf5H/ko+TH5OvlE+U75Wflk+XD5fPmI+Zb5o/mx+cD5z/nf+e/5//kQ+iL6NPpG+ln6bPqA+pT6qfq++tT66foA+xf7LvtF+137dvuP+6j7wfvb+/b7EPwr/Eb8Yvx+/Jr8t/zT/PD8Dv0r/Un9Z/2F/aT9w/3i/QH+IP4//l/+f/6e/r7+3v7//h//P/9f/4D/oP/B/+H/AAAhAEEAYgCCAKIAwgDiAAIBIgFCAWIBgQGhAcAB3wH+ARwCOwJZAncClQKyAs8C7AIJAyUDQQNdA3kDlAOvA8kD4wP9AxYELwRIBGAEeASQBKcEvQTTBOkE/wQUBSgFPAVQBWMFdgWIBZoFqwW8BcwF3AXsBfsFCQYXBiUGMgY+BkoGVgZhBmwGdgaABokGkgaaBqIGqQawBrYGvAbCBscGywbQBtMG1wbZBtwG3gbfBuEG4QbiBuIG4QbgBt8G3gbcBtkG1wbUBtAGzQbJBsQGwAa7BrYGsAaqBqQGngaYBpEGigaCBnsGcwZrBmMGWwZSBkkGQAY3Bi4GJQYbBhEGCAb+BfQF6gXfBdUFywXABbYFqwWgBZUFiwWABXUFagVfBVQFSQU+BTMFKAUdBRIFBwX8BPIE5wTcBNEExgS8BLEEpgScBJEEhwR9BHIEaAReBFQESgRABDYELAQjBBkEDwQGBP0D8wPqA+ED2APPA8YDvQO0A6wDowObA5IDigOCA3oDcgNpA2IDWgNSA0oDQgM7AzMDLAMkAx0DFQMOAwcDAAP4AvEC6gLjAtwC1QLOAscCwAK5ArICqwKkAp0ClgKQAokCggJ7AnQCbQJmAl8CWAJRAkoCQwI8AjUCLgImAh8CGAIRAgkCAgL6AfMB6wHkAdwB1AHNAcUBvQG1Aa0BpQGdAZUBjQGFAXwBdAFsAWMBWwFSAUkBQQE4AS8BJgEdARUBDAECAfkA8ADnAN4A1QDLAMIAuQCvAKYAnACTAIkAgAB2AGwAYwBZAE8ARgA8ADIAKAAfABUACwACAPn/7//l/9z/0v/I/7//tf+r/6L/mP+P/4X/fP9y/2n/YP9W/03/RP87/zH/KP8f/xb/Df8E//v+8/7q/uH+2f7Q/sj+v/63/q7+pv6e/pb+jv6G/n7+dv5u/mb+X/5X/lD+SP5B/jn+Mv4r/iP+HP4V/g7+B/4A/vn98v3r/eX93v3X/dH9yv3D/b39tv2w/an9o/2c/Zb9j/2J/YP9fP12/W/9af1j/Vz9Vv1P/Un9Qv08/Tb9L/0o/SL9G/0V/Q79B/0B/fr88/zs/OX83vzX/ND8yfzC/Lr8s/ys/KT8nfyV/I38hvx+/Hb8bvxm/F78VvxO/EX8Pfw1/Cz8JPwb/BL8CfwB/Pj77/vm+9370/vK+8H7uPuu+6X7m/uS+4j7f/t1+2z7YvtY+0/7Rfs7+zH7KPse+xT7C/sB+/f67vrk+tr60frH+r76tfqr+qL6mfqQ+of6fvp2+m36ZPpc+lT6TPpE+jz6NPot+iX6HvoX+hD6CvoD+v359/ny+ez55/ni+d352PnU+dD5zfnJ+cb5w/nB+b/5vfm7+br5ufm4+bj5uPm5+bn5u/m8+b75wPnD+cb5yvnN+dL51vnb+eH55/nt+fT5+/kC+gr6Evob+iT6Lvo4+kL6TfpY+mT6cPp9+or6l/ql+rP6wvrR+uD68PoA+xH7Ivsz+0X7WPtq+337kPuk+7j7zfvi+/f7DPwi/Dj8T/xl/H38lPys/MT83Pz0/A39Jv0//Vn9c/2N/af9wf3c/ff9Ev4t/kj+Y/5//pv+tv7S/u7+Cv8n/0P/X/97/5j/tP/R/+3/CAAlAEEAXQB6AJYAsgDOAOoABgEiAT4BWQF1AZABqwHGAeEB+wEWAjACSgJkAn0ClgKvAsgC4QL5AhEDKQNAA1cDbgOFA5sDsQPGA9sD8AMEBBkELARABFMEZQR4BIoEmwSsBL0EzQTdBO0E/AQKBRkFJgU0BUEFTgVaBWUFcQV8BYYFkAWaBaMFrAW1Bb0FxAXLBdIF2AXeBeQF6QXuBfIF9gX6Bf0FAAYCBgQGBgYHBggGCQYJBgkGCQYIBgcGBQYEBgEG/wX8BfoF9gXzBe8F6wXnBeIF3QXYBdMFzQXHBcEFuwW1Ba4FpwWgBZkFkgWKBYMFewVzBWsFYgVaBVIFSQVABTgFLwUmBR0FFAUKBQEF+ATuBOUE2wTSBMgEvwS1BKwEogSZBI8EhQR8BHIEaQRfBFUETARCBDkEMAQmBB0EFAQKBAEE+APvA+YD3QPUA8sDwwO6A7EDqQOgA5gDjwOHA38DdwNvA2cDXwNXA08DRwNAAzgDMQMpAyIDGwMTAwwDBQP+AvcC8ALpAuMC3ALVAs4CyALBArsCtAKuAqgCoQKbApUCjwKIAoICfAJ2AnACagJkAl0CVwJRAksCRQI/AjkCMwItAicCIQIbAhUCDwIIAgIC/AH2AfAB6QHjAd0B1gHQAckBwwG9AbYBrwGpAaIBmwGVAY4BhwGAAXkBcgFrAWQBXQFVAU4BRwFAATgBMQEpASIBGgESAQsBAwH7APMA6wDkANwA1ADMAMMAuwCzAKsAowCbAJIAigCCAHkAcQBpAGAAWABPAEcAPgA2AC0AJQAcABQACwADAPv/8//q/+L/2f/R/8j/wP+3/6//p/+e/5b/jv+F/33/df9t/2T/XP9U/0z/RP88/zT/Lf8l/x3/Ff8O/wb///73/vD+6P7h/tr+0v7L/sT+vf62/q/+qP6h/pr+lP6N/ob+gP55/nP+bP5m/l/+Wf5T/k3+R/5B/jr+NP4u/ij+I/4d/hf+Ef4L/gX+AP76/fT97/3p/eP93v3Y/dL9zf3H/cL9vP22/bH9q/2m/aD9mv2V/Y/9if2E/X79eP1y/Wz9Z/1h/Vv9Vf1P/Un9Q/08/Tb9MP0q/SP9Hf0X/RD9Cf0D/fz89fzv/Oj84fza/NP8zPzE/L38tvyv/Kf8oPyY/JD8ifyB/Hn8cfxq/GL8WvxS/En8Qfw5/DH8Kfwg/Bj8EPwH/P/79vvu++X73fvU+8z7w/u7+7L7qvuh+5n7kPuI+4D7d/tv+2f7X/tW+077Rvs++zb7L/sn+x/7GPsR+wn7Avv7+vT67frn+uD62vrU+s76yPrC+r36t/qy+q36qfqk+qD6nPqY+pX6kfqO+ov6ifqG+oT6g/qB+oD6f/p++n76fvp++n/6gPqB+oP6hPqH+on6jPqP+pP6l/qb+p/6pPqq+q/6tfq8+sP6yvrR+tn64frq+vP6/PoG+xD7Gvsl+zD7PPtI+1T7Yftu+3v7ifuX+6X7tPvD+9P74vvz+wP8FPwl/Db8SPxa/G38f/yS/Kb8ufzN/OH89fwK/R/9NP1J/V/9df2L/aH9uP3O/eX9/P0T/iv+Qv5a/nL+iv6i/rr+0v7q/gP/HP80/03/Zv9+/5f/sP/J/+L/+/8TACsARABdAHYAjwCnAMAA2ADxAAkBIQE5AVEBaQGBAZgBsAHHAd4B9QELAiICOAJOAmQCegKPAqQCuQLOAuIC9gIKAx4DMQNEA1cDaQN7A40DnwOwA8ED0QPhA/EDAQQQBB8ELQQ7BEkEVwRkBHAEfQSJBJQEoASrBLUEvwTJBNIE3ATkBO0E9QT8BAMFCgURBRcFHQUiBScFLAUwBTQFOAU7BT4FQQVDBUUFRwVJBUoFSgVLBUsFSwVKBUkFSAVHBUUFRAVBBT8FPAU5BTYFMwUvBSsFJwUjBR4FGgUVBRAFCgUFBf8E+QTzBO0E5wTgBNoE0wTMBMUEvgS3BK8EqASgBJkEkQSJBIEEeQRxBGkEYQRZBFEESARABDgELwQnBB8EFgQOBAUE/QP0A+wD5APbA9MDywPCA7oDsgOpA6EDmQORA4kDgQN5A3EDaQNhA1kDUgNKA0IDOwMzAywDJQMdAxYDDwMIAwED+gLzAuwC5QLeAtgC0QLLAsQCvgK3ArECqwKkAp4CmAKSAowChgKAAnsCdQJvAmkCZAJeAlgCUwJNAkgCQgI9AjcCMgItAicCIgIcAhcCEgINAgcCAgL9AfcB8gHtAecB4gHdAdcB0gHNAccBwgG8AbcBsgGsAacBoQGbAZYBkAGKAYUBfwF5AXMBbgFoAWIBXAFWAVABSgFDAT0BNwExASoBJAEeARcBEQEKAQQB/QD2APAA6QDiANsA1ADNAMcAwAC5ALEAqgCjAJwAlQCOAIcAfwB4AHEAaQBiAFsAUwBMAEQAPQA2AC4AJwAfABgAEAAJAAEA+//0/+z/5f/d/9b/zv/H/8D/uP+x/6r/ov+b/5T/jf+F/37/d/9w/2n/Yv9b/1T/Tf9G/z//Of8y/yv/JP8e/xf/Ef8K/wT//f73/vH+6/7k/t7+2P7S/sz+xv7A/rr+tP6v/qn+o/6e/pj+k/6N/oj+gv59/nf+cv5t/mj+Yv5d/lj+U/5O/kn+RP4//jr+Nf4w/iv+Jv4h/hz+F/4S/g3+CP4D/v/9+v31/fD96/3m/eH93P3X/dL9zf3I/cP9vv25/bP9rv2p/aT9nv2Z/ZT9jv2J/YP9fv14/XL9bf1n/WH9W/1V/U/9Sf1D/T39N/0x/Sv9JP0e/Rf9Ef0K/QT9/fz2/PD86fzi/Nv81PzN/Mb8v/y4/LH8qfyi/Jv8k/yM/IX8ffx2/G/8Z/xg/Fj8UfxJ/EL8Ovwz/Cz8JPwd/BX8DvwH/P/7+Pvx++r74/vc+9X7zvvH+8D7uvuz+637pvug+5r7lPuO+4j7gvt9+3f7cvtt+2j7Y/te+1r7VvtS+077SvtG+0P7QPs9+zr7OPs1+zP7Mvsw+y/7Lfst+yz7LPss+yz7LPst+y77MPsx+zP7Nfs4+zr7PvtB+0X7SftN+1H7Vvtc+2H7Z/tt+3T7e/uC+4n7kfuZ+6L7q/u0+737x/vR+9v75vvx+/z7CPwU/CD8Lfw6/Ef8VPxi/HD8f/yN/Jz8rPy7/Mv82/zr/Pz8Df0e/S/9Qf1S/WT9d/2J/Zz9r/3C/dX96f38/RD+JP44/kz+Yf51/or+n/60/sn+3v7z/gn/Hv80/0n/X/91/4r/oP+2/8z/4f/3/wwAIgA4AE0AYwB5AI4ApAC5AM8A5AD5AA4BIwE4AU0BYgF2AYoBnwGzAccB2gHuAQECFAInAjoCTQJfAnECgwKVAqYCuALIAtkC6gL6AgoDGQMpAzgDRwNVA2QDcgN/A40DmgOmA7MDvwPLA9YD4gPtA/cDAQQLBBUEHgQnBDAEOARABEgETwRWBF0EZARqBHAEdQR6BH8EhASIBIwEjwSTBJYEmASbBJ0EnwSgBKIEowSjBKQEpASkBKMEowSiBKEEoASeBJwEmgSYBJUEkwSQBI0EiQSGBIIEfgR6BHYEcQRtBGgEYwReBFkEUwROBEgEQgQ8BDYEMAQqBCQEHQQXBBAECgQDBPwD9QPuA+cD4APZA9IDywPDA7wDtQOuA6YDnwOYA5ADiQOBA3oDcwNrA2QDXQNVA04DRwNAAzgDMQMqAyMDHAMVAw4DBwMAA/kC8gLrAuUC3gLXAtECygLEAr0CtwKxAqoCpAKeApgCkgKMAoYCgAJ6AnUCbwJpAmQCXgJZAlMCTgJIAkMCPgI5AjMCLgIpAiQCHwIaAhUCEAILAgYCAgL9AfgB8wHuAeoB5QHgAdwB1wHSAc4ByQHEAcABuwG2AbIBrQGoAaQBnwGaAZYBkQGMAYgBgwF+AXkBdAFwAWsBZgFhAVwBVwFSAU0BSAFDAT0BOAEzAS4BKAEjAR4BGAETAQ0BCAECAf0A9wDxAOwA5gDgANoA1QDPAMkAwwC9ALcAsQCrAKQAngCYAJIAjACFAH8AeQByAGwAZgBfAFkAUgBMAEUAPwA4ADIAKwAlAB4AGAARAAsABAD///j/8v/r/+X/3v/Y/9H/y//E/77/t/+x/6v/pP+e/5j/kf+L/4X/f/94/3L/bP9m/2D/Wv9U/07/SP9C/z3/N/8x/yv/Jv8g/xv/Ff8P/wr/Bf///vr+9f7v/ur+5f7g/tv+1v7R/sz+x/7C/r3+uP60/q/+qv6m/qH+nP6Y/pP+j/6K/ob+gf59/nj+dP5w/mv+Z/5j/l7+Wv5W/lH+Tf5J/kT+QP48/jj+M/4v/iv+Jv4i/h7+Gf4V/hD+DP4H/gP+/v36/fX98f3s/ef94/3e/dn91P3Q/cv9xv3B/bz9t/2y/az9p/2i/Z39l/2S/Y39h/2C/Xz9dv1x/Wv9Zf1f/Vr9VP1O/Uj9Qv08/TX9L/0p/SP9Hf0W/RD9Cv0D/f389vzw/Or84/zd/Nb8z/zJ/ML8vPy1/K/8qPyi/Jv8lfyO/Ij8gvx7/HX8b/xo/GL8XPxW/FD8SvxE/D78Ofwz/C38KPwj/B38GPwT/A78CfwF/AD8/Pv3+/P77/vr++j75Pvh+9372vvX+9X70vvQ+877zPvK+8n7x/vG+8X7xfvE+8T7xPvE+8X7xvvH+8j7yfvL+837z/vS+9X72Pvb+9/74/vn++v78Pv1+/r7APwF/Az8EvwZ/CD8J/wu/Db8PvxH/E/8WPxh/Gv8dfx//In8k/ye/Kn8tfzA/Mz82fzl/PL8//wM/Rn9J/01/UP9Uf1g/W/9fv2N/Zz9rP28/cz93P3t/f39Dv4f/jD+Qf5T/mT+dv6I/pr+rP6+/tD+4/71/gj/Gv8t/0D/U/9m/3n/jP+f/7L/xf/Y/+v//v8QACMANgBJAFwAbwCCAJUAqAC7AM0A4ADyAAUBFwEpATsBTQFfAXEBggGTAaUBtgHHAdcB6AH4AQkCGQIpAjgCSAJXAmYCdQKDApICoAKuArsCyQLWAuMC7wL8AggDFAMgAysDNgNBA0sDVgNgA2oDcwN8A4UDjgOWA54DpgOuA7UDvAPCA8kDzwPVA9oD4APlA+kD7gPyA/YD+gP9AwAEAwQFBAgECgQMBA0EDgQQBBAEEQQRBBEEEQQRBBAEEAQOBA0EDAQKBAgEBgQEBAIE/wP8A/kD9gPzA+8D7APoA+QD4APcA9cD0wPOA8oDxQPAA7sDtgOwA6sDpQOgA5oDlQOPA4kDgwN9A3cDcQNrA2UDXgNYA1IDSwNFAz8DOAMyAysDJQMeAxgDEQMLAwUD/gL4AvEC6wLkAt4C2ALRAssCxQK/ArgCsgKsAqYCoAKaApQCjgKIAoICfQJ3AnECawJmAmACWwJVAlACSgJFAkACOwI1AjACKwImAiECHAIXAhICDgIJAgQC/wH7AfYB8gHtAekB5AHgAdsB1wHTAc4BygHGAcIBvQG5AbUBsQGtAakBpAGgAZwBmAGUAZABjAGIAYQBgAF8AXgBdAFvAWsBZwFjAV8BWwFXAVIBTgFKAUYBQgE9ATkBNQEwASwBKAEjAR8BGgEWAREBDQEIAQMB/wD6APUA8ADsAOcA4gDdANgA0wDOAMkAxAC/ALoAtQCvAKoApQCgAJoAlQCQAIoAhQB/AHoAdABvAGkAZABeAFgAUwBNAEgAQgA8ADcAMQArACUAIAAaABQADwAJAAMA/v/5//P/7f/o/+L/3P/W/9H/y//F/8D/uv+1/6//qv+k/5//mf+U/47/if+D/37/ef9z/27/af9k/1//Wf9U/0//Sv9F/0D/O/83/zL/Lf8o/yP/H/8a/xX/Ef8M/wj/A////vr+9v7y/u3+6f7l/uH+3f7Y/tT+0P7M/sj+xP7A/rz+uP60/rD+rP6p/qX+of6d/pn+lf6S/o7+iv6G/oP+f/57/nf+dP5w/mz+aP5k/mH+Xf5Z/lX+Uf5N/kr+Rv5C/j7+Ov42/jL+Lv4q/iX+If4d/hn+Ff4Q/gz+CP4D/v/9+v32/fH97f3o/eP93/3a/dX90P3L/cb9wv29/bf9sv2t/aj9o/2e/Zj9k/2O/Yj9g/19/Xj9cv1t/Wf9Yv1c/Vb9Uf1L/UX9QP06/TT9L/0p/SP9Hf0Y/RL9DP0H/QH9+/z2/PD86vzl/N/82vzV/M/8yvzF/L/8uvy1/LD8q/ym/KH8nfyY/JT8j/yL/If8g/x//Hv8d/xz/HD8bPxp/Gb8Y/xg/F38W/xZ/Fb8VPxS/FH8T/xO/E38TPxL/Er8SvxK/Er8SvxL/Ev8TPxN/E78UPxS/FT8VvxY/Fv8Xvxh/GT8aPxs/HD8dPx5/H78g/yI/I78lPya/KD8p/yt/LT8vPzD/Mv80/zb/OT87fz2/P/8CP0S/Rz9Jv0x/Tv9Rv1R/V39aP10/YD9jP2Z/aX9sv2//cz92f3n/fX9Av4R/h/+Lf48/kr+Wf5o/nf+hv6W/qX+tf7F/tT+5P70/gT/Ff8l/zX/Rv9W/2f/d/+I/5j/qf+6/8v/2//s//3/DAAdAC4APwBPAGAAcACBAJEAogCyAMIA0wDjAPMAAwESASIBMgFBAVEBYAFvAX4BjQGcAaoBuQHHAdUB4wHwAf4BCwIZAiYCMgI/AksCVwJjAm8CewKGApECnAKnArECvALGAs8C2QLiAusC9AL9AgUDDQMVAx0DJAMrAzIDOQM/A0UDSwNRA1YDWwNgA2UDaQNtA3EDdQN4A3wDfwOBA4QDhgOIA4oDjAONA44DjwOQA5ADkQORA5EDkAOQA48DjgONA4wDiwOJA4cDhgODA4EDfwN8A3kDdwN0A3ADbQNqA2YDYgNfA1sDVwNTA04DSgNGA0EDPQM4AzMDLgMpAyQDHwMaAxUDEAMKAwUDAAP6AvUC7wLqAuQC3wLZAtMCzgLIAsMCvQK3ArICrAKmAqECmwKVApACigKFAn8CeQJ0Am4CaQJjAl4CWQJTAk4CSQJEAj4COQI0Ai8CKgIlAiACGwIWAhECDAIIAgMC/gH6AfUB8AHsAegB4wHfAdoB1gHSAc4ByQHFAcEBvQG5AbUBsQGtAakBpQGhAZ4BmgGWAZIBjwGLAYcBgwGAAXwBeQF1AXEBbgFqAWcBYwFfAVwBWAFVAVEBTgFKAUYBQwE/ATwBOAE0ATEBLQEqASYBIgEeARsBFwETAQ8BDAEIAQQBAAH8APgA9ADwAOwA6ADkAOAA3ADYANQAzwDLAMcAwwC+ALoAtgCxAK0AqACkAJ8AmwCWAJIAjQCIAIQAfwB6AHUAcQBsAGcAYgBdAFkAVABPAEoARQBAADsANgAxACwAJwAiAB0AGAATAA4ACQAEAAAA+//2//H/7P/n/+L/3f/Y/9P/zv/J/8T/v/+6/7b/sf+s/6f/ov+e/5n/lP+P/4v/hv+B/33/eP90/2//a/9m/2L/Xv9Z/1X/Uf9M/0j/RP9A/zz/OP80/zD/LP8o/yT/IP8c/xj/FP8Q/w3/Cf8F/wL//v76/vf+8/7w/uz+6f7l/uL+3v7b/tf+1P7R/s3+yv7H/sP+wP69/rn+tv6z/q/+rP6p/qb+ov6f/pz+mP6V/pL+jv6L/oj+hP6B/n3+ev52/nP+b/5s/mj+Zf5h/l7+Wv5W/lP+T/5L/kf+Q/4//jz+OP40/jD+LP4n/iP+H/4b/hf+E/4O/gr+Bf4B/v39+P30/e/96v3m/eH93f3Y/dP9zv3K/cX9wP27/bb9sf2s/af9ov2d/Zj9k/2O/Yn9hP1//Xr9df1w/Wv9Zv1h/Vz9V/1S/U79Sf1E/T/9Ov02/TH9LP0o/SP9H/0a/Rb9Ev0N/Qn9Bf0B/f38+fz2/PL87/zr/Oj85fzh/N782/zZ/Nb81PzR/M/8zfzL/Mn8x/zG/MT8w/zC/MH8wPzA/L/8v/y//L/8wPzA/MH8wvzD/MT8xfzH/Mn8y/zN/ND80vzV/Nj83Pzf/OP85/zr/O/89Pz5/P78A/0J/Q79FP0a/SH9J/0u/TX9PP1D/Uv9U/1b/WP9bP10/X39hv2P/Zn9ov2s/bb9wf3L/db94P3r/fb9Av4N/hn+Jf4x/j3+Sf5V/mL+bv57/oj+lf6j/rD+vf7L/tj+5v70/gL/EP8e/yz/Ov9J/1f/Zf90/4L/kf+f/67/vf/L/9r/6f/3/wUAFAAiADEAPwBOAF0AawB5AIgAlgCkALMAwQDPAN0A6wD5AAYBFAEhAS8BPAFJAVYBYwFwAX0BiQGWAaIBrgG6AcYB0QHdAegB8wH+AQkCFAIeAigCMgI8AkYCTwJYAmECagJzAnsChAKMApMCmwKiAqoCsQK3Ar4CxALKAtAC1gLbAuEC5gLqAu8C8wL4AvwC/wIDAwYDCQMMAw8DEQMUAxYDGAMZAxsDHAMdAx4DHwMgAyADIAMgAyADIAMfAx4DHgMdAxsDGgMZAxcDFQMTAxEDDwMNAwoDCAMFAwID/wL8AvkC9gLyAu8C6wLoAuQC4ALcAtgC1ALQAswCxwLDAr8CugK2ArECrAKoAqMCngKaApUCkAKLAoYCgQJ8AncCcwJuAmkCZAJfAloCVQJQAksCRgJBAjwCNwIyAi0CKQIkAh8CGgIVAhECDAIHAgMC/gH6AfUB8AHsAegB4wHfAdoB1gHSAc4ByQHFAcEBvQG5AbUBsQGtAakBpQGiAZ4BmgGWAZMBjwGLAYgBhAGBAX0BegF2AXMBcAFsAWkBZQFiAV8BXAFYAVUBUgFPAUwBSAFFAUIBPwE8ATkBNgEyAS8BLAEpASYBIwEgAR0BGQEWARMBEAENAQoBBgEDAQAB/QD5APYA8wDwAOwA6QDmAOIA3wDbANgA1ADRAM0AygDGAMMAvwC7ALgAtACwAK0AqQClAKEAnQCZAJYAkgCOAIoAhgCCAH4AegB1AHEAbQBpAGUAYQBdAFgAVABQAEwARwBDAD8AOgA2ADIALQApACUAIAAcABcAEwAPAAoABgABAP7/+v/1//H/7P/o/+T/3//b/9f/0v/O/8r/xf/B/73/uf+0/7D/rP+o/6T/oP+b/5f/k/+P/4v/h/+D/3//fP94/3T/cP9s/2j/Zf9h/13/Wv9W/1L/T/9L/0j/RP9B/z3/Ov83/zP/MP8t/yn/Jv8j/yD/HP8Z/xb/E/8Q/w3/Cv8H/wT/Af/+/vv++P71/vL+7/7s/un+5v7j/uD+3v7b/tj+1f7S/s/+zP7J/sb+w/7B/r7+u/64/rX+sv6v/qz+qf6m/qP+oP6d/pn+lv6T/pD+jf6J/ob+g/6A/nz+ef51/nL+b/5r/mj+ZP5g/l3+Wf5V/lL+Tv5K/kb+Qv4//jv+N/4z/i/+K/4n/iP+Hv4a/hb+Ev4O/gr+Bf4B/v39+P30/fD96/3n/eP93v3a/dX90f3N/cj9xP2//bv9t/2y/a79qv2l/aH9nf2Z/ZX9kP2M/Yj9hP2A/Xz9eP10/XH9bf1p/Wb9Yv1f/Vv9WP1V/VH9Tv1L/Uj9Rv1D/UD9Pv07/Tn9N/01/TP9Mf0w/S79Lf0r/Sr9Kf0o/Sj9J/0m/Sb9Jv0m/Sb9J/0n/Sj9Kf0q/Sv9LP0u/S/9Mf0z/TX9OP06/T39QP1D/Uf9Sv1O/VL9Vv1a/V/9Y/1o/W39cv14/X79g/2J/Y/9lv2c/aP9qv2x/bj9wP3I/c/91/3g/ej98P35/QL+C/4U/h3+J/4x/jr+RP5O/ln+Y/5u/nj+g/6O/pn+pP6v/rv+xv7S/t7+6f71/gH/Df8Z/yb/Mv8+/0v/V/9k/3D/ff+K/5b/o/+w/73/yv/W/+P/8P/9/wkAFgAiAC8APABJAFYAYgBvAHsAiACUAKEArQC6AMYA0gDeAOoA9gACAQ0BGQElATABOwFGAVIBXAFnAXIBfQGHAZEBmwGlAa8BuQHCAcwB1QHeAecB8AH4AQECCQIRAhkCIAIoAi8CNgI9AkQCSwJRAlcCXQJjAmkCbwJ0AnkCfgKDAocCiwKQApQClwKbAp4CogKlAqcCqgKtAq8CsQKzArUCtgK4ArkCugK7ArwCvAK9Ar0CvQK9Ar0CvQK8ArwCuwK6ArkCuAK2ArUCswKxArACrgKsAqkCpwKlAqICoAKdApoClwKUApECjgKLAocChAKBAn0CeQJ2AnICbgJqAmcCYwJfAlsCVwJTAk4CSgJGAkICPgI5AjUCMQIsAigCJAIfAhsCFwISAg4CCgIFAgEC/QH4AfQB8AHsAecB4wHfAdsB1gHSAc4BygHGAcIBvgG6AbYBsgGuAaoBpgGiAZ8BmwGXAZQBkAGMAYkBhQGCAX4BewF3AXQBcAFtAWoBZgFjAWABXQFaAVYBUwFQAU0BSgFHAUQBQQE+ATsBOAE2ATMBMAEtASoBJwElASIBHwEcARkBFwEUAREBDgEMAQkBBgEEAQEB/gD7APkA9gDzAPAA7gDrAOgA5QDiAN8A3QDaANcA1ADRAM4AywDIAMUAwgC/ALwAuQC2ALMAsACtAKoApwCjAKAAnQCaAJYAkwCQAIwAiQCGAIIAfwB7AHgAdABxAG0AagBmAGIAXwBbAFcAVABQAEwASQBFAEEAPQA6ADYAMgAuACoAJwAjAB8AGwAXABMAEAAMAAgABAAAAP3/+f/2//L/7v/q/+b/4v/f/9v/1//T/9D/zP/I/8T/wf+9/7n/tv+y/67/q/+n/6T/oP+c/5n/lf+S/4//i/+I/4T/gf9+/3r/d/90/3H/bf9q/2f/ZP9h/17/W/9Y/1X/Uv9P/0z/Sf9G/0P/QP8+/zv/OP81/zL/MP8t/yr/KP8l/yL/IP8d/xr/GP8V/xP/EP8O/wv/Cf8G/wP/Af/+/vz++f73/vT+8v7v/u3+6v7o/uX+4v7g/t3+2/7Y/tX+0/7Q/s3+y/7I/sX+wv7A/r3+uv63/rT+sf6u/qz+qf6m/qP+oP6c/pn+lv6T/pD+jf6J/ob+g/6A/nz+ef51/nL+b/5r/mj+ZP5g/l3+Wf5W/lL+Tv5L/kf+Q/4//jz+OP40/jD+LP4p/iX+If4d/hn+Ff4R/g7+Cv4G/gL+/v36/ff98/3v/ev96P3k/eD93f3Z/db90v3O/cv9yP3E/cH9vv26/bf9tP2x/a79q/2o/ab9o/2g/Z79m/2Z/Zf9lf2T/ZH9j/2N/Yv9iv2I/Yf9hv2F/YT9g/2C/YH9gf2B/YD9gP2A/YD9gf2B/YL9g/2E/YX9hv2H/Yn9iv2M/Y79kP2T/ZX9mP2a/Z39of2k/af9q/2v/bP9t/27/b/9xP3J/c790/3Y/d794/3p/e/99f37/QL+CP4P/hb+Hf4k/iv+M/47/kL+Sv5S/lv+Y/5r/nT+ff6G/o/+mP6h/qr+tP69/sf+0f7b/uX+7/75/gP/Dv8Y/yP/Lf84/0P/Tf9Y/2P/bv95/4T/j/+a/6X/sf+8/8f/0v/d/+n/9P///wkAFQAgACsANgBCAE0AWABjAG4AeQCEAI8AmgCkAK8AugDEAM8A2QDkAO4A+AACAQwBFgEgASkBMwE8AUYBTwFYAWEBagFzAXsBhAGMAZQBnAGkAawBtAG7AcIBygHRAdcB3gHlAesB8QH3Af0BAwIJAg4CEwIZAh0CIgInAisCMAI0AjgCOwI/AkMCRgJJAkwCTwJRAlQCVgJYAloCXAJeAl8CYQJiAmMCZAJlAmUCZgJmAmcCZwJnAmYCZgJmAmUCZAJjAmMCYQJgAl8CXgJcAloCWQJXAlUCUwJRAk8CTAJKAkcCRQJCAkACPQI6AjcCNAIxAi4CKwIoAiQCIQIeAhoCFwITAhACDAIJAgUCAQL+AfoB9gHzAe8B6wHnAeMB4AHcAdgB1AHQAc0ByQHFAcEBvQG6AbYBsgGuAasBpwGjAaABnAGYAZUBkQGNAYoBhgGDAX8BfAF4AXUBcgFuAWsBaAFkAWEBXgFbAVgBVQFSAU4BSwFIAUUBQgFAAT0BOgE3ATQBMQEvASwBKQEmASQBIQEeARwBGQEXARQBEgEPAQwBCgEIAQUBAwEAAf4A+wD5APYA9ADyAO8A7QDqAOgA5gDjAOEA3gDcANoA1wDVANIA0ADNAMsAyQDGAMQAwQC/ALwAugC3ALQAsgCvAK0AqgCnAKUAogCfAJ0AmgCXAJQAkgCPAIwAiQCGAIMAgAB+AHsAeAB1AHIAbwBsAGkAZQBiAF8AXABZAFYAUwBPAEwASQBGAEMAPwA8ADkANQAyAC8ALAAoACUAIQAeABsAFwAUABEADQAKAAcAAwAAAP3/+v/3//P/8P/t/+n/5v/j/9//3P/Z/9X/0v/P/8v/yP/F/8L/v/+7/7j/tf+y/6//rP+p/6X/ov+f/5z/mf+W/5P/kf+O/4v/iP+F/4L/f/99/3r/d/90/3L/b/9s/2r/Z/9l/2L/X/9d/1r/WP9V/1P/Uf9O/0z/Sf9H/0X/Qv9A/z7/O/85/zf/NP8y/zD/Lv8r/yn/J/8l/yP/IP8e/xz/Gv8X/xX/E/8R/w//DP8K/wj/Bv8D/wH///78/vr++P71/vP+8f7u/uz+6v7n/uX+4v7g/t3+2/7Y/tX+0/7Q/s7+y/7I/sb+w/7A/r3+uv64/rX+sv6v/qz+qf6m/qP+oP6d/pr+l/6U/pD+jf6K/of+hP6A/n3+ev53/nP+cP5t/mn+Zv5j/l/+XP5Z/lX+Uv5O/kv+SP5E/kH+Pv46/jf+NP4w/i3+Kv4n/iP+IP4d/hr+F/4U/hH+Dv4L/gj+Bf4C/v/9/f36/ff99f3y/fD97v3r/en95/3l/eP94f3f/d793P3a/dn92P3W/dX91P3T/dL90v3R/dD90P3Q/c/9z/3P/dD90P3Q/dH90f3S/dP91P3V/df92P3a/dz93f3f/eL95P3m/en97P3v/fL99f34/fz9//0D/gf+C/4P/hP+GP4d/iH+Jv4r/jH+Nv47/kH+R/5N/lP+Wf5f/mb+bP5z/nr+gf6I/o/+lv6e/qX+rf61/r3+xf7N/tX+3f7m/u7+9/7//gj/Ef8a/yP/LP81/z7/R/9R/1r/ZP9t/3f/gP+K/5T/nf+n/7H/u//E/87/2P/i/+z/9v8AAAgAEgAcACYAMAA6AEMATQBXAGAAagB0AH0AhwCQAJkAowCsALUAvgDHANAA2QDiAOsA9AD8AAUBDQEVAR0BJgEuATUBPQFFAUwBVAFbAWIBaQFwAXcBfgGEAYsBkQGXAZ0BowGpAa4BtAG5Ab4BwwHIAc0B0gHWAdsB3wHjAecB6gHuAfIB9QH4AfsB/gEBAgMCBgIIAgoCDAIOAhACEgITAhQCFgIXAhgCGAIZAhoCGgIaAhsCGwIbAhoCGgIaAhkCGQIYAhcCFgIVAhQCEwIRAhACDgINAgsCCQIIAgYCBAIBAv8B/QH7AfgB9gHzAfEB7gHsAekB5gHjAeEB3gHbAdgB1QHSAc8BywHIAcUBwgG/AbsBuAG1AbIBrgGrAagBpAGhAZ4BmgGXAZQBkAGNAYoBhgGDAYABfAF5AXYBcwFvAWwBaQFmAWMBXwFcAVkBVgFTAVABTQFKAUcBRAFBAT4BOwE4ATYBMwEwAS0BKwEoASUBIgEgAR0BGwEYARYBEwERAQ4BDAEJAQcBBAECAQAB/QD7APkA9gD0APIA8ADuAOsA6QDnAOUA4wDgAN4A3ADaANgA1gDUANIA0ADNAMsAyQDHAMUAwwDBAL8AvQC6ALgAtgC0ALIAsACuAKsAqQCnAKUAowCgAJ4AnAA=","woodblock":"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3f/X/9L/0P/Q/9L/1v/b/9//4//k/+T/4v/h/+D/4P/j/+n/8f/8/woAGAAnADQAPwBGAEgARQA+ADUAKgAfABYADgAHAAMA///7//j/9P/x/+3/6v/n/+P/3//a/9b/0v/O/8z/zP/O/9L/2P/h/+z/+f8IABYAJAAvADYAOQA4ADMALQAlAB4AGQAWABUAFgAXABcAFwAVABIADAAEAPv/8f/m/9v/0v/L/8f/xf/G/8n/zf/T/9r/4//s//f/AgAMABQAGgAeAB8AHQAbABkAGAAZABsAHwAjACgALAAuAC4AKwAkABsADgAAAPL/5P/Z/9H/zf/M/83/0P/U/9j/3f/h/+X/6v/v//P/9//6//3/AAACAAUACQAOABQAGwAiACgALwA0ADgAOQA3ADEAKAAcAA8AAQD0/+r/4v/f/97/3//i/+T/5v/m/+b/5f/j/+H/3//e/97/4P/k/+n/8f/5/wMADAAVAB4AJQArADAAMwA1ADQAMQAqACIAGQAPAAYA///6//j/9//3//j/+P/2//P/7//p/+L/2//V/8//zf/N/9H/2P/h/+z/9/8CAAwAEwAZAB4AIQAkACUAJQAlACMAIAAcABkAFgAUABIAEQAQAA8ADgALAAcAAQD6//H/6P/e/9X/zv/J/8j/y//R/9r/5P/v//j/AAAFAAkACwANAA4ADwAQABIAFAAWABkAHQAgACMAJQAlACUAIgAeABkAEwAMAAQA+//y/+j/4P/Y/9P/0f/S/9b/3P/j/+r/7//0//b/9//3//f/9//3//n//f8CAAkAEQAaACIAKQAtAC8ALwAsACcAIQAaABMADAAFAP7/9//x/+v/5//l/+T/5f/m/+j/6v/q/+r/6f/o/+b/5f/k/+X/5//s//P//P8GABEAHAAkACoALQAtACoAJgAgABsAFQARAA0ACQAGAAQAAgAAAP7/+//5//b/8v/u/+r/5v/i/9//3P/b/9r/2//e/+L/6f/x//v/BgAPABgAHQAgACEAHwAcABkAFgATABIAEgASABMAFAAVABUAFAARAAwABgD+//b/7v/n/+H/3f/b/9r/2v/b/93/4P/l/+v/8v/5/wAABgAKAAwADgAOAA4ADQANAA4AEAATABcAGwAfACIAJAAjACAAGwATAAkA///2/+7/6P/k/+L/4f/i/+P/5P/m/+j/6//t//D/8v/0//X/9//4//r//f8AAAMACAAMABEAFwAcACEAJgAoACkAJgAhABoAEQAJAAAA+f/0//H/8P/v//D/8P/x//H/8P/v/+3/6v/o/+b/5f/l/+f/6v/v//T/+v8AAAYADAASABcAHAAgACMAIwAiAB8AGgAVAA8ACgAGAAMAAQAAAAAAAAAAAP///f/6//b/8P/q/+T/3//c/9v/3P/g/+X/7P/z//n///8FAAoADgARABQAFQAWABYAFgAVABQAEgASABEAEAAQABAADwAPAA0ACwAIAAMA/f/2/+//5//h/93/2//c/9//4//p/+//9P/5//3/AAACAAMABAAFAAUABwAIAAsADgARABUAFwAaABsAGwAaABkAFwAUABAACwAFAP7/9//w/+r/5v/k/+T/5f/o/+v/7v/y//T/9f/2//b/9v/1//X/9f/3//v/AAAGAAwAEwAYABwAHgAfAB4AHAAaABYAEwAOAAoABQAAAPz/+P/1//P/8v/y//L/8v/y//L/8f/w/+//7f/r/+r/6f/q/+z/8P/2//3/BQANABMAGAAbABwAGwAZABcAFAARAA8ADAAKAAgABwAGAAUABAADAAAA/v/7//j/9f/x/+7/7P/p/+f/5f/k/+X/5//r//D/9//9/wQACQAOABAAEgASABEAEAAOAA0ADAAMAA0ADgAQABIAEwASABEADgAJAAQA///6//X/8P/t/+r/6P/n/+b/5//o/+v/7//z//f/+//+/wEAAwAEAAUABQAGAAYABwAIAAoADQARABUAGAAaABsAGgAWABIADAAGAAAA+v/2//L/8P/u/+7/7v/u/+//8P/x//L/8//z//T/9f/1//f/+P/6//v//f8AAAMABwALABAAFAAYABsAHAAbABkAFQAQAAsABgABAP7/+//5//j/+P/5//n/+f/4//f/9f/y/+//7f/s/+v/7P/u//D/8//2//r//v8CAAcACwAPABMAFQAWABYAFQATABAADQAKAAgABgAEAAQABAAEAAQABAADAAEA/f/5//T/8P/r/+n/5//n/+n/6//v//L/9v/6//7/AgAFAAcACQALAAwADAAMAA0ADQANAA0ADQANAA0ADQANAA0ADQAMAAoACAADAP7/+f/z/+//6//p/+n/6f/r/+7/8f/1//j/+v/8//7//v////////8AAAIABAAHAAkADAAOABAAEgASABMAEwASABEADwAMAAgAAwD+//r/9v/z//H/8P/w//D/8v/0//X/9//4//j/9//2//X/9f/1//b/+P/8/wAABAAJAA0AEAASABQAFAAUABMAEQAPAA0ACgAHAAQAAQD///3/+//6//n/+f/4//j/+P/3//b/9f/z//H/7//u/+7/7//x//X/+v///wQACAAMAA4AEAARABAADwAOAAwACwAKAAkACAAIAAcABwAGAAUABAACAAAA/v/8//n/9//1//L/8P/u/+z/7P/t/+//8v/2//r//v8CAAUABwAJAAkACQAJAAgABwAHAAcACQAKAAwADgAPAA8ADgAMAAoABwAEAAAA/f/6//f/9P/y//D/7//v//D/8f/z//X/9//5//v//f///wAAAAABAAEAAQABAAMABAAHAAoADQAQABIAEwATABEADwAMAAgABAABAP3/+v/4//f/9v/2//b/9v/2//b/9v/2//b/9v/2//f/9//4//n/+f/7//z//v8BAAQACAALAA4AEQASABIAEQAQAA0ACgAHAAQAAgAAAP7//v/+//7//v/+//3//P/6//j/9v/0//L/8v/y//L/8//0//b/+P/7//7/AQAEAAcACgAMAA0ADQANAA0ADAAKAAkABwAGAAUABQAFAAUABgAGAAUABAABAP7/+//3//T/8v/w//D/8P/x//L/9P/3//n//P/+/wAAAgADAAQABQAGAAYABwAIAAgACAAIAAgACQAJAAoACwALAAsACgAIAAYAAgD///v/+P/1//P/8v/x//L/8//1//f/+f/6//z//P/8//z//f/9//7///8AAAIABAAGAAgACQALAAwADQAOAA4ADQAMAAoACAAFAAIA///9//r/+P/3//f/9//3//j/+f/6//r/+v/5//j/9//2//b/9//4//r//f8AAAMABgAIAAoADAANAA0ADQAMAAsACgAIAAcABQAEAAIAAQAAAP7//v/9//3//f/8//z/+//6//j/9v/0//P/8//z//T/9v/5//z///8CAAUABwAJAAoACgAJAAkACAAHAAcABwAHAAcABwAHAAYABgAFAAQAAwABAAAA/v/8//r/+P/2//T/8//z//P/8//1//f/+f/8//7/AQACAAQABAAEAAQABAADAAMABAAFAAcACAAJAAoACwALAAoACQAHAAUAAwABAP7//P/6//j/9//2//b/9v/2//f/9//5//r/+//8//3//v/+//7//v/+////AAABAAMABQAIAAoACwANAA0ADQAMAAoACAAFAAMAAQD///3//P/7//v/+//7//r/+v/6//n/+f/5//n/+f/5//n/+f/5//r/+//8//7/AQADAAUACAAKAAsADAAMAAsACgAIAAYABAADAAIAAQAAAAAAAQABAAAAAAD///3//P/6//n/+P/3//b/9v/2//b/9//5//r//P/+/wAAAgAEAAYABwAIAAgACAAIAAcABgAFAAQABAAEAAUABQAGAAYABQAEAAMAAQD///z/+v/4//f/9v/1//X/9v/3//j/+v/8//3//v///wAAAQABAAIAAwADAAQABAAEAAUABQAGAAcABwAIAAkACQAIAAcABgAEAAIA///9//v/+f/4//f/9//4//n/+v/7//z//P/8//z//P/8//z//f/9//7///8BAAIAAwAFAAYABwAIAAkACgAKAAkACAAHAAUABAACAAAA/v/9//z/+//7//v//P/8//z//P/8//v/+v/5//n/+P/4//n/+v/8//3///8BAAMABQAHAAgACAAIAAgACAAHAAYABgAFAAQAAwACAAEAAQAAAAAA///////////+//3/+//6//j/9//3//f/9//4//n/+//9////AQADAAQABQAFAAUABQAFAAQABAAFAAUABQAFAAUABQAFAAUABAAEAAMAAgABAP///v/8//v/+f/4//f/9//3//j/+f/6//z//f///wAAAQABAAEAAQABAAEAAQACAAMABAAFAAYABwAIAAgACAAHAAYABQAEAAIAAQD///7//P/7//v/+v/6//r/+v/6//r/+//8//3//f/+//7//f/9//3//v/+////AQACAAQABQAHAAgACQAJAAgACAAGAAUAAwACAAEAAAD//////v/+//7//f/9//z//P/8//z/+//7//v/+//6//r/+//7//z//f///wAAAgAEAAUABgAHAAgACAAHAAYABQAEAAMAAgACAAIAAgACAAIAAgABAAAA///+//3//P/7//r/+f/5//n/+f/5//r/+//8//3///8AAAEAAgADAAQABQAFAAUABAAEAAMAAwADAAMABAAEAAUABQAFAAQAAwACAAEA///+//z/+//6//n/+f/5//r/+v/7//z//f/9//7//////wAAAAABAAEAAQACAAIAAgADAAQABAAFAAYABgAGAAYABgAFAAQAAwABAP///v/8//v/+//7//v/+//8//z//f/9//3//f/9//3//f/9//3//v/+////AAABAAIAAwAEAAUABgAGAAYABgAGAAYABQAEAAMAAQAAAP///v/+//7//v/+//7//v/+//7//f/8//z/+//6//r/+v/7//z//f/+/wAAAQACAAMABAAFAAUABQAFAAUABQAEAAQAAwADAAIAAgABAAEAAQABAAEAAAAAAP/////+//3//P/7//r/+f/5//r/+v/8//3//v8AAAEAAgACAAIAAwADAAIAAwADAAMAAwADAAQABAAEAAQABAAEAAQAAwACAAIAAQAAAP///v/9//z/+//6//r/+v/7//v//P/9//7///8AAAAAAAAAAAAAAAAAAAAAAQACAAMAAwAEAAUABQAGAAYABQAEAAQAAwACAAEAAAD///7//f/9//z//P/8//z//P/9//3//f/+//7//v/+//3//f/9//7//v///wAAAQADAAQABQAFAAYABgAFAAUABAADAAIAAQABAAAAAAAAAP///////////v/+//7//f/9//3//P/8//z//P/8//z//P/9//7///8AAAEAAgADAAQABQAFAAQABAADAAMAAgACAAIAAgACAAIAAgACAAIAAQABAAAA///+//3//f/8//v/+//7//v//P/8//3//f/+////AAABAAEAAgACAAIAAgACAAIAAgACAAIAAgADAAMAAwAEAAQABAADAAMAAgABAP///v/9//z//P/8//z//P/8//3//f/9//7//v/+/////////wAAAAAAAAAAAQABAAEAAgACAAMABAAEAAQABQAFAAQABAADAAIAAQAAAP///v/9//3//f/9//7//v/+//7//v/+//7//f/9//3//f/9//7//v///wAAAQABAAIAAwADAAQABAAEAAQABAAEAAMAAgACAAEAAAAAAP/////////////////////+//7//f/9//z//P/8//z//P/9//7///8AAAEAAQACAAIAAwADAAMAAwADAAMAAwACAAIAAgACAAIAAQABAAEAAQABAAEAAAAAAP///v/+//3//P/8//v/+//8//z//f/+////AAAAAAEAAQABAAEAAQABAAEAAgACAAIAAgACAAMAAwADAAMAAwADAAIAAgABAAEAAAD///7//v/9//3//P/8//z//f/9//7//v//////////////////////AAAAAAAAAQACAAIAAwAEAAQABAAEAAMAAwACAAIAAQABAAAAAAD//////v/+//7//v/+//7//v/+//7//v/+//7//v/+//7//v/+//////8AAAEAAgADAAMABAAEAAQAAwADAAIAAgACAAEAAQABAAAAAAAAAAAAAAAAAP////////7//v/+//3//f/9//3//f/9//3//v/+////AAABAAIAAgADAAMAAwACAAIAAgACAAIAAQABAAIAAgACAAIAAgACAAEAAQAAAAAA///+//7//f/9//3//f/9//3//f/+//7//////wAAAAABAAEAAQABAAEAAQABAAEAAQABAAIAAgACAAMAAwADAAMAAgACAAEAAAAAAP///v/+//7//f/9//7//v/+//7//v/+////////////////////AAAAAAAAAAABAAEAAgACAAMAAwADAAMAAwADAAIAAgABAAAAAAD//////////////////////////////v/+//7//v/+//7//v/+//////8AAAAAAQABAAIAAgACAAMAAwADAAMAAgACAAIAAQABAAAAAAAAAAAAAAAAAAAAAAAAAP/////+//7//v/9//3//f/9//7//v//////AAAAAAEAAQABAAIAAgACAAIAAgACAAIAAgABAAEAAQABAAEAAQABAAEAAQABAAEAAAAAAP///v/+//3//f/9//3//f/+//7//////wAAAAAAAAAAAAAAAAAAAAABAAEAAQABAAIAAgACAAIAAgACAAIAAgACAAEAAQABAAAAAAD///7//v/+//7//v/+//7//v//////////////////////////////AAAAAAEAAQACAAIAAgADAAMAAgACAAIAAgABAAEAAQAAAAAA///////////////////////////////////+//7//v/+//7//v//////AAABAAEAAgACAAIAAgACAAIAAgACAAEAAQABAAEAAQABAAAAAAAAAAAAAAAAAP///////////v/+//7//v/+//7//v/+//7//////wAAAQABAAEAAQABAAEAAQABAAEAAQABAAEAAQABAAEAAgACAAEAAQABAAEAAAAAAP////////7//v/+//7//v/+//7//v////////8AAAAAAAAAAAAAAAAAAAAAAQABAAEAAQABAAIAAgACAAIAAgACAAIAAQABAAAAAAD//////////////v///////////////////////////////////wAAAAAAAAAAAAABAAEAAQACAAIAAgACAAIAAgACAAEAAQAAAAAAAAAAAP/////////////////////////////+//7//v/+////////////AAAAAAAAAQABAAEAAgACAAIAAgACAAEAAQABAAEAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAP/////+//7//v/+//7//v/+/////////wAAAAAAAAAAAQABAAEAAQABAAEAAQABAAEAAQABAAEAAQABAAEAAQABAAEAAQAAAAAAAAD//////v/+//7//v/+//7///////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAEAAQABAAEAAQABAAIAAgACAAEAAQABAAEAAAAAAAAA/////////////////////////////////////////////////////wAAAAABAAEAAQABAAIAAgACAAIAAgABAAEAAQABAAAAAAAAAAAAAAAAAP////////////////////////////////////////////8AAAAAAAABAAEAAQABAAEAAQABAAEAAQABAAEAAQABAAEAAQABAAAAAAAAAAAAAAAAAAAA//////////////7//v/+////////////AAAAAAAAAQABAAEAAQABAAEAAQABAAEAAQABAAEAAQABAAEAAQABAAEAAQAAAAAAAAAAAP///////////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAQABAAEAAgACAAEAAQABAAEAAQAAAAAAAAD///////////////////////////////////////////////8AAAAAAAAAAAAAAAABAAEAAQABAAIAAQABAAEAAQABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP///////////////////////////////wAAAAAAAAAAAQABAAEAAQABAAEAAQABAAEAAQABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////////////////////////////AAAAAAAAAAAAAAAAAAAAAAEAAQABAAEAAQABAAEAAQABAAEAAQABAAEAAQABAAEAAAAAAAAA/////////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAQABAAEAAQABAAEAAQABAAEAAQABAAAAAAAAAAAA/////////////////////wAAAAD/////////////////////AAAAAAAAAAABAAEAAQABAAEAAQABAAEAAQABAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP///////////////////////wAAAAAAAAAAAAABAAEAAQABAAEAAQABAAEAAQABAAEAAQABAAEAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQABAAEAAQABAAEAAQABAAEAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAEAAQABAAEAAQABAAEAAQABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAQABAAEAAQABAAEAAQABAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAQABAAEAAQABAAEAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD///////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAQABAAEAAQABAAEAAQAAAAAAAAAAAAAA//////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQABAAEAAQABAAEAAQABAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD///////////////8AAAAAAAAAAAAAAAAAAAEAAQABAAEAAQABAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQABAAEAAQABAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAD//////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAQABAAEAAQABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAEAAQABAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP//////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAEAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAQABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"};</script>
+  <script>
+// 音频引擎：优先使用真实钢琴采样（Salamander Grand Piano），加载失败时回退到合成音色。
+// 所有声音都由 AudioContext 时钟调度，避免 setTimeout 抖动。
+
+
+class AudioEngine {
+  constructor() {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    // 尽量请求最小输出延迟；浏览器可能仍会给出一个下限
+    try {
+      this.ctx = new Ctx({ latencyHint: 0 });
+    } catch (err) {
+      this.ctx = new Ctx();
+    }
+    this.samples = null;
+    this.loaded = false;
+
+    this.master = this.ctx.createGain();
+    this.master.gain.value = 0.7;
+
+    this.lowpass = this.ctx.createBiquadFilter();
+    this.lowpass.type = 'lowpass';
+    this.lowpass.frequency.value = 12000;
+    this.lowpass.Q.value = 0.3;
+
+    // 软削波（零延迟）代替压缩器/限制器：既防削波，又不引入额外 lookahead
+    this.shaper = this.ctx.createWaveShaper();
+    const curve = new Float32Array(1024);
+    for (let i = 0; i < curve.length; i++) {
+      const x = (i / (curve.length - 1)) * 2 - 1;
+      curve[i] = Math.tanh(x * 2) / Math.tanh(2);
+    }
+    this.shaper.curve = curve;
+    this.shaper.oversample = 'none';
+
+    this.master.connect(this.lowpass);
+    this.lowpass.connect(this.shaper);
+    this.shaper.connect(this.ctx.destination);
+
+    // 采样加载失败时的兜底音色
+    this.fallback = {
+      click: this._makeMallet(523.25, 0.13, 0.34, 30, 1.0),
+      clickAccent: this._makeMallet(392.0, 0.18, 0.5, 22, 1.35),
+      hitPerfect: [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5].map((f) => this._makeMallet(f, 0.35, 0.46, 8, 1.8)),
+      hitGood: [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5].map((f) => this._makeMallet(f, 0.28, 0.32, 10, 1.0)),
+    };
+  }
+
+  get now() {
+    return this.ctx.currentTime;
+  }
+
+  latency() {
+    const out = this.ctx.outputLatency || 0;
+    const base = this.ctx.baseLatency || 0;
+    return out || base || 0.012;
+  }
+
+  setVolume(value01) {
+    const v = Math.max(0, Math.min(1, value01));
+    this.master.gain.setTargetAtTime(v * 0.9, this.ctx.currentTime, 0.02);
+  }
+
+  async resume() {
+    if (this.ctx.state !== 'running') await this.ctx.resume();
+  }
+
+  async suspend() {
+    if (this.ctx.state === 'running') await this.ctx.suspend();
+  }
+
+  _pcmToBuffer(data) {
+    const pcm = new Int16Array(data);
+    const buffer = this.ctx.createBuffer(1, pcm.length, 44100);
+    const channel = buffer.getChannelData(0);
+    let peak = 0;
+    for (let i = 0; i < pcm.length; i++) {
+      channel[i] = pcm[i] / 32768;
+      peak = Math.max(peak, Math.abs(channel[i]));
+    }
+    const scale = peak > 0 ? 0.9 / peak : 0;
+    for (let i = 0; i < channel.length; i++) channel[i] *= scale;
+    return buffer;
+  }
+
+  _base64ToArrayBuffer(base64) {
+    const binary = atob(base64);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+    return bytes.buffer;
+  }
+
+  async _fetchPcm(name) {
+    const embedded = window.__STAFFBEAT_AUDIO?.[name];
+    if (embedded) return this._pcmToBuffer(this._base64ToArrayBuffer(embedded));
+
+    const url = new URL(`assets/${name}.pcm`, document.baseURI);
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(`${name}: HTTP ${response.status}`);
+    return this._pcmToBuffer(await response.arrayBuffer());
+  }
+
+  async load() {
+    if (this.loaded) return;
+    this.loaded = true;
+    try {
+      const jobs = Promise.all([
+        this._fetchPcm('don').then((buffer) => ['don', buffer]),
+        this._fetchPcm('woodblock').then((buffer) => ['wood', buffer]).catch(() => null),
+      ]);
+      // 超时保护：资源异常时不要卡住开局
+      const timeout = new Promise((_, reject) => {
+        setTimeout(() => reject(new Error('sample load timeout')), 4000);
+      });
+      const entries = (await Promise.race([jobs, timeout])).filter(Boolean);
+      this.samples = Object.fromEntries(entries);
+    } catch (err) {
+      console.warn('钢琴采样加载失败，回退到合成音色', err);
+      this.samples = null;
+    }
+  }
+
+  _makeMallet(freq, dur, gain, decay, index, ratio = 2) {
+    const sr = this.ctx.sampleRate;
+    const n = Math.max(1, Math.floor(sr * dur));
+    const buf = this.ctx.createBuffer(1, n, sr);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < n; i++) {
+      const t = i / sr;
+      const env = Math.min(1, t * 900) * Math.exp(-t * decay);
+      const modulation = Math.sin(2 * Math.PI * freq * ratio * t) * index * Math.exp(-t * 45);
+      const body = Math.sin(2 * Math.PI * freq * t + modulation);
+      const transient = (Math.random() * 2 - 1) * Math.exp(-t * 260) * 0.05;
+      data[i] = (body + transient) * env * gain;
+    }
+    return buf;
+  }
+
+  createRun() {
+    const out = this.ctx.createGain();
+    out.gain.value = 1;
+    out.connect(this.master);
+    return new Run(this, out);
+  }
+}
+
+class Run {
+  constructor(engine, out) {
+    this.engine = engine;
+    this.ctx = engine.ctx;
+    this.out = out;
+    this.nodes = [];
+    this.hitVoices = [];
+  }
+
+  _play(buffer, time, gain) {
+    const src = this.ctx.createBufferSource();
+    src.buffer = buffer;
+    const g = this.ctx.createGain();
+    g.gain.value = gain;
+    src.connect(g).connect(this.out);
+    src.start(time);
+    this.nodes.push(src);
+  }
+
+  _sample(name, time, gain, rate, hold) {
+    const buffer = this.engine.samples?.[name];
+    if (!buffer) return null;
+    const { ctx } = this;
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+    src.playbackRate.value = rate;
+
+    // 事件处理稍慢时，time 可能已经过去；此时直接从「现在」开始
+    const immediate = time <= ctx.currentTime + 0.01;
+    const t = immediate ? ctx.currentTime : time;
+
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(gain, t + 0.004);
+    g.gain.setValueAtTime(gain, t + Math.max(0.02, hold - 0.08));
+    g.gain.exponentialRampToValueAtTime(0.0001, t + hold);
+
+    src.connect(g).connect(this.out);
+    if (immediate) src.start();
+    else src.start(t);
+    src.stop(t + hold + 0.02);
+    this.nodes.push(src);
+    return { source: src, gain: g, end: t + hold };
+  }
+
+  /** 快速连打时限制同时发声的打击音，避免堆叠后发闷、断续。 */
+  _limitHitVoices() {
+    const now = this.ctx.currentTime;
+    this.hitVoices = this.hitVoices.filter((voice) => voice.end > now);
+    while (this.hitVoices.length >= 10) {
+      const oldest = this.hitVoices.shift();
+      try {
+        oldest.gain.gain.cancelScheduledValues(now);
+        oldest.gain.gain.setTargetAtTime(0.0001, now, 0.01);
+        oldest.source.stop(now + 0.04);
+      } catch (err) { /* ignore */ }
+    }
+  }
+
+  click(time, accent = false) {
+    if (this.engine.samples?.wood) {
+      this._sample('wood', time, accent ? 0.4 : 0.3, accent ? 0.72 : 0.85, accent ? 0.3 : 0.22);
+      return;
+    }
+    const ok = this._sample(
+      accent ? 'A4' : 'C5',
+      time,
+      accent ? 0.6 : 0.42,
+      1,
+      accent ? 0.22 : 0.15
+    );
+    if (!ok) {
+      this._play(accent ? this.engine.fallback.clickAccent : this.engine.fallback.click, time, accent ? 0.95 : 0.7);
+    }
+  }
+
+  /** 空敲 / 预备拍里的敲击：给一个很轻的木质反馈，避免「点了没声音」。 */
+  extra(time) {
+    this._limitHitVoices();
+    const voice = this._sample('don', time, 0.18, 0.88, 0.18);
+    if (voice) {
+      this.hitVoices.push(voice);
+      return;
+    }
+    this._play(this.engine.fallback.click, time, 0.18);
+  }
+
+  /** 结算页「听一遍正确答案」用：按时值排程，不参与连打限制。 */
+  demoNote(time) {
+    this._sample('don', time, 0.5, 1, 0.28);
+  }
+
+  hit(time, kind, combo = 0) {
+    this._limitHitVoices();
+    // 连击越高，咚的音高微微抬一点；Perfect 比 Good 更亮
+    const lift = 1 + Math.min(combo, 40) * 0.0015;
+    const rate = (kind === 'perfect' ? 1 : 0.92) * lift;
+    const gain = kind === 'perfect' ? 0.52 : 0.38;
+    const voice = this._sample('don', time, gain, rate, 0.32);
+    if (voice) {
+      this.hitVoices.push(voice);
+      return;
+    }
+    const step = Math.min(5, Math.floor(combo / 8));
+    const bank = kind === 'perfect' ? this.engine.fallback.hitPerfect : this.engine.fallback.hitGood;
+    this._play(bank[step], time, kind === 'perfect' ? 1 : 0.8);
+  }
+
+  pad(time, freqs, dur) {
+    const { ctx } = this;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = 900;
+    filter.Q.value = 0.3;
+
+    const gain = ctx.createGain();
+    const level = 0.045;
+    gain.gain.setValueAtTime(0.0001, time);
+    gain.gain.exponentialRampToValueAtTime(level, time + 0.5);
+    gain.gain.setValueAtTime(level, time + Math.max(0.5, dur - 0.7));
+    gain.gain.exponentialRampToValueAtTime(0.0001, time + dur);
+    filter.connect(gain).connect(this.out);
+
+    for (const freq of freqs) {
+      const osc = ctx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.value = freq;
+      osc.detune.value = Math.random() * 8 - 4;
+      osc.connect(filter);
+      osc.start(time);
+      osc.stop(time + dur + 0.02);
+      this.nodes.push(osc);
+    }
+  }
+
+  dispose() {
+    for (const node of this.nodes) {
+      try { node.stop(0); } catch (err) { /* ignore */ }
+    }
+    this.nodes.length = 0;
+    try { this.out.disconnect(); } catch (err) { /* ignore */ }
+  }
+}
+
+
+// 谱面数据：以 tick（PPQ=480）表示时间，避免浮点误差，天然支持三连音。
+
+const PPQ = 480;
+const BEATS_PER_BAR = 4;
+const TOTAL_BARS = 8;
+
+const notes = [];
+const add = (tick, dur) => notes.push({ tick, dur });
+
+// 第 1 小节：四分音符
+add(0, 480); add(480, 480); add(960, 480); add(1440, 480);
+
+// 第 2 小节：二分音符
+add(1920, 960); add(2880, 960);
+
+// 第 3 小节：附点二分 + 四分（README 1.3 的核心例子）
+add(3840, 1440); add(5280, 480);
+
+// 第 4 小节：八分音符
+for (let i = 0; i < 8; i++) add(5760 + i * 240, 240);
+
+// 第 5 小节：附点四分 + 八分，再两个四分
+add(7680, 720); add(8400, 240); add(8640, 480); add(9120, 480);
+
+// 第 6 小节：四分 + 两个八分 + 两个四分
+add(9600, 480); add(10080, 240); add(10320, 240); add(10560, 480); add(11040, 480);
+
+// 第 7 小节：三连音 + 三个四分
+add(11520, 160); add(11680, 160); add(11840, 160);
+add(12000, 480); add(12480, 480); add(12960, 480);
+
+// 第 8 小节：收尾
+add(13440, 480); add(13920, 480); add(14400, 960);
+
+const CHART = {
+  bpm: 90,
+  ppq: PPQ,
+  beatsPerBar: BEATS_PER_BAR,
+  bars: TOTAL_BARS,
+  notes,
+  annotations: [
+    { tick: 0, text: '四分音符' },
+    { tick: 1920, text: '二分音符' },
+    { tick: 3840, text: '附点二分 + 四分' },
+    { tick: 5760, text: '八分音符' },
+    { tick: 7680, text: '附点四分 + 八分' },
+    { tick: 9600, text: '八分与四分' },
+    { tick: 11520, text: '三连音' },
+    { tick: 13440, text: '收尾' },
+  ],
+};
+
+
+// 数拍口诀：把一小节里的音符攻击点翻译成「1 e & a / 1 & / 1-2-3」。
+// 只用于 HUD 提示，不参与判定。
+
+const SUB = { 0.25: 'e', 0.5: '&', 0.75: 'a' };
+
+function countText(notes, barStartTick, ppq) {
+  const beats = [];
+
+  for (let b = 0; b < 4; b++) {
+    const start = barStartTick + b * ppq;
+    const raw = notes
+      .filter((n) => !n.rest && !n.tie && n.tick >= start && n.tick < start + ppq)
+      .map((n) => (n.tick - start) / ppq);
+
+    const isTriplet = raw.some((p) => Math.abs(p - 1 / 3) < 0.04)
+      && raw.some((p) => Math.abs(p - 2 / 3) < 0.04);
+    const positions = raw.map((p) => Math.round(p * 4) / 4);
+
+    if (isTriplet) {
+      beats.push(`(${b + 1}-2-3)`);
+      continue;
+    }
+
+    const parts = [String(b + 1)];
+    for (const pos of [0.25, 0.5, 0.75]) {
+      if (positions.some((p) => Math.abs(p - pos) < 0.04)) parts.push(SUB[pos]);
+    }
+    beats.push(parts.join(' '));
+  }
+
+  return beats.join(' ');
+}
+
+
+// 诊断日志：记录每一局的时间配置、每一次敲击、每一个音符的结果。
+// 只存在本地（localStorage），可下载/复制成 JSON 发给开发者。
+
+const KEY = 'staffbeat.diag';
+
+class Diagnostics {
+  constructor() {
+    this.runs = [];
+    try {
+      const parsed = JSON.parse(localStorage.getItem(KEY) || '[]');
+      if (Array.isArray(parsed)) this.runs = parsed;
+    } catch (err) {
+      this.runs = [];
+    }
+    this.current = null;
+  }
+
+  start(meta) {
+    this.current = {
+      ...meta,
+      startedAt: new Date().toISOString(),
+      taps: [],
+      notes: [],
+      misses: [],
+      events: [],
+    };
+  }
+
+  event(name, data = {}) {
+    if (!this.current) return;
+    this.current.events.push({ name, at: Date.now(), ...data });
+  }
+
+  tap(entry) {
+    if (this.current) this.current.taps.push(entry);
+  }
+
+  note(entry) {
+    if (this.current) this.current.notes.push(entry);
+  }
+
+  miss(entry) {
+    if (this.current) this.current.misses.push(entry);
+  }
+
+  finish(stats, aborted = false) {
+    if (!this.current) return;
+    this.current.stats = stats;
+    this.current.aborted = aborted;
+    this.current.endedAt = new Date().toISOString();
+    this.runs.unshift(this.current);
+    this.runs = this.runs.slice(0, 3);
+    this.current = null;
+    try {
+      localStorage.setItem(KEY, JSON.stringify(this.runs));
+    } catch (err) {
+      console.warn('诊断日志写入失败', err);
+    }
+  }
+
+  latest() {
+    return this.runs[0] || null;
+  }
+
+  toJSON() {
+    return JSON.stringify(this.runs, null, 2);
+  }
+
+  download() {
+    if (!this.runs.length) return false;
+    const blob = new Blob([this.toJSON()], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `staffbeat-diag-${new Date().toISOString().replace(/[:.]/g, '-')}.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    return true;
+  }
+
+  summary() {
+    const run = this.latest();
+    if (!run) return '';
+    const taps = run.taps || [];
+    const judged = taps.filter((t) => Number.isFinite(t.deltaMs));
+    const extras = taps.filter((t) => t.result === 'extra');
+    const stat = (values) => {
+      if (!values.length) return 'n/a';
+      const sorted = [...values].sort((a, b) => a - b);
+      const avg = values.reduce((a, b) => a + b, 0) / values.length;
+      const median = sorted[Math.floor(sorted.length / 2)];
+      const sd = Math.sqrt(values.reduce((a, b) => a + (b - avg) ** 2, 0) / values.length);
+      return `avg ${avg.toFixed(0)}ms · median ${median.toFixed(0)}ms · sd ${sd.toFixed(0)}ms`;
+    };
+    const config = run.config || {};
+    const lines = [
+      `staffbeat diag ${run.startedAt}`,
+      `level ${run.level?.id} · ${run.level?.name} · bpm ${run.level?.bpm} · seed ${run.seed}`,
+      `latency ${Number(config.latencyMs || 0).toFixed(1)}ms · audioOffset ${config.audioOffsetMs} · visualOffset ${config.visualOffsetMs}`,
+      `taps ${taps.length} · judged ${judged.length} · extra ${extras.length} · misses ${(run.misses || []).length}`,
+      `judged Δ: ${stat(judged.map((t) => t.deltaMs))}`,
+      `extra nearest Δ: ${stat(extras.map((t) => t.nearestDeltaMs).filter(Number.isFinite))}`,
+      `first taps (result:Δ/nearest): ` + taps.slice(0, 24).map((t) =>
+        `${t.result}:${t.deltaMs == null ? '-' : Math.round(t.deltaMs)}/${t.nearestDeltaMs == null ? '-' : Math.round(t.nearestDeltaMs)}`
+      ).join(' '),
+    ];
+    if ((run.events || []).length) {
+      lines.push(`events: ` + run.events.map((e) => e.name).join(','));
+    }
+    return lines.join('\n');
+  }
+
+  async copy() {
+    if (!this.runs.length) return false;
+    await navigator.clipboard.writeText(this.summary());
+    return true;
+  }
+}
+
+
+// 游戏核心逻辑：纯状态机 + 判定，不碰 DOM，方便以后单测和换渲染层。
+
+class Game {
+  constructor(audio, chart, opts = {}) {
+    this.audio = audio;
+    this.chart = chart;
+    this.perfectMs = opts.perfectMs ?? 60;
+    this.goodMs = opts.goodMs ?? 140;
+    this.offsetMs = 0;
+    this.state = 'idle';
+    this.paused = false;
+    this.onEvent = null;
+    this.onLog = null;
+    this.notes = [];
+    this.totalNotes = 0;
+    this.stats = null;
+    this.run = null;
+  }
+
+  get spb() {
+    return 60 / this.chart.bpm;
+  }
+
+  get latency() {
+    return this.audio.latency();
+  }
+
+  get audioCompensation() {
+    return this.latency + this.audioOffsetMs / 1000;
+  }
+
+  get visualCompensation() {
+    return this.latency + this.visualOffsetMs / 1000;
+  }
+
+  get beatPos() {
+    if (this.startTime == null) return 0;
+    return (this.audio.now - this.visualCompensation - this.startTime) / this.spb;
+  }
+
+  get accuracy() {
+    const total = this.totalNotes || 1;
+    const s = this.stats;
+    if (!s) return 100;
+    return ((s.perfect + s.good * 0.6) / total) * 100;
+  }
+
+  get avgDelta() {
+    const d = this.stats?.deltas || [];
+    if (!d.length) return 0;
+    return d.reduce((a, b) => a + b, 0) / d.length;
+  }
+
+  get progress() {
+    if (this.startTime == null) return 0;
+    const total = this.chart.bars * this.chart.beatsPerBar;
+    return Math.max(0, Math.min(1, (this.beatPos - 4) / total));
+  }
+
+  start(audioOffsetMs = 0, options = {}) {
+    this.audioOffsetMs = audioOffsetMs;
+    this.visualOffsetMs = options.visualOffset ?? audioOffsetMs;
+    this.padEnabled = options.pad !== false;
+    this.pageMode = options.pageMode !== false;
+    this.state = 'playing';
+    this.countIn = 4;
+    this.totalBeats = this.countIn + this.chart.bars * this.chart.beatsPerBar;
+    this.startTime = this.audio.now + 0.9;
+    this.endTime = this.startTime + this.totalBeats * this.spb + 0.6;
+
+    this.notes = this.chart.notes.map((n, index) => ({
+      ...n,
+      index,
+      hittable: !n.rest && !n.tie,
+      time: this.startTime + (this.countIn + n.tick / this.chart.ppq) * this.spb,
+      judged: false,
+      result: null,
+      delta: null,
+      hitAt: 0,
+    }));
+    this.totalNotes = this.notes.filter((note) => note.hittable).length;
+
+    this.stats = {
+      taps: 0,
+      perfect: 0,
+      good: 0,
+      miss: 0,
+      extra: 0,
+      combo: 0,
+      maxCombo: 0,
+      score: 0,
+      deltas: [],
+    };
+
+    this.run = this.audio.createRun();
+    this._schedule();
+  }
+
+  _schedule() {
+    const { run, startTime, spb } = this;
+
+    // 节拍器：预备 4 拍 + 正片 32 拍，重拍音色不同
+    for (let beat = 0; beat <= this.totalBeats + 1; beat++) {
+      run.click(startTime + beat * spb, beat % 4 === 0);
+    }
+
+    // 可选：每小节一个和弦铺底（默认关闭，纯节拍器也能练）
+    if (this.padEnabled) {
+      const chords = [
+        [130.81, 164.81, 196.0, 246.94],
+        [110.0, 130.81, 164.81, 196.0],
+        [87.31, 110.0, 130.81, 164.81],
+        [98.0, 123.47, 146.83, 174.61],
+      ];
+      for (let bar = 0; bar < this.chart.bars; bar++) {
+        const t = startTime + (this.countIn + bar * this.chart.beatsPerBar) * spb;
+        run.pad(t, chords[bar % chords.length], this.chart.beatsPerBar * spb * 0.97);
+      }
+    }
+  }
+
+  tap(eventTime) {
+    if (this.state !== 'playing' || this.paused) return;
+    this.stats.taps++;
+
+    // 用事件发生的时间而不是「处理到这里的时间」，避免主线程卡顿造成假性偏晚
+    let age = 0;
+    if (Number.isFinite(eventTime)) {
+      const measured = (performance.now() - eventTime) / 1000;
+      if (measured >= 0 && measured < 0.1) age = measured;
+    }
+
+    const now = this.audio.now - age - this.audioCompensation;
+
+    let best = null;
+    let nearestAny = null;
+    for (const note of this.notes) {
+      if (!note.hittable || note.judged) continue;
+      const d = now - note.time;
+      if (!nearestAny || Math.abs(d) < Math.abs(nearestAny.d)) nearestAny = { note, d };
+      if (Math.abs(d) <= this.goodMs / 1000 && (!best || Math.abs(d) < Math.abs(best.d))) {
+        best = { note, d };
+      }
+    }
+
+    if (!best) {
+      this.log({
+        type: 'tap',
+        index: this.stats.taps - 1,
+        audioNow: this.audio.now,
+        eventTime: Number.isFinite(eventTime) ? eventTime : null,
+        eventAgeMs: age * 1000,
+        compensatedNow: now,
+        beatPos: this.beatPos,
+        result: 'extra',
+        deltaMs: null,
+        noteIndex: null,
+        noteTime: null,
+        nearestIndex: nearestAny ? nearestAny.note.index : null,
+        nearestDeltaMs: nearestAny ? nearestAny.d * 1000 : null,
+        combo: this.stats.combo,
+      });
+      this.run.extra(this.audio.now);
+      // 预备拍里的敲击不算「空敲」，避免刚开局就被提示干扰
+      if (this.beatPos < this.countIn) return;
+      this.stats.extra++;
+      this.emit({ type: 'extra' });
+      return;
+    }
+
+    const { note, d } = best;
+    const kind = Math.abs(d) <= this.perfectMs / 1000 ? 'perfect' : 'good';
+    this.log({
+      type: 'tap',
+      index: this.stats.taps - 1,
+      audioNow: this.audio.now,
+      eventTime: Number.isFinite(eventTime) ? eventTime : null,
+      eventAgeMs: age * 1000,
+      compensatedNow: now,
+      beatPos: this.beatPos,
+      result: kind,
+      deltaMs: d * 1000,
+      noteIndex: note.index,
+      noteTime: note.time,
+      nearestIndex: nearestAny ? nearestAny.note.index : null,
+      nearestDeltaMs: nearestAny ? nearestAny.d * 1000 : null,
+      combo: this.stats.combo,
+    });
+    this.log({
+      type: 'note',
+      index: note.index,
+      tick: note.tick,
+      result: kind,
+      deltaMs: d * 1000,
+      audioNow: this.audio.now,
+    });
+
+    note.judged = true;
+    note.result = kind;
+    note.delta = d * 1000;
+    note.hitAt = this.audio.now;
+
+    this.stats[kind]++;
+    this.stats.deltas.push(note.delta);
+    this.stats.combo++;
+    this.stats.maxCombo = Math.max(this.stats.maxCombo, this.stats.combo);
+    this.stats.score += (kind === 'perfect' ? 100 : 60) + Math.min(this.stats.combo, 40) * 2;
+
+    this.run.hit(this.audio.now, kind, this.stats.combo);
+    this.emit({ type: 'judge', kind, deltaMs: note.delta });
+  }
+
+  update() {
+    if (this.state !== 'playing' || this.paused) return;
+
+    const now = this.audio.now - this.audioCompensation;
+
+    for (const note of this.notes) {
+      if (note.hittable && !note.judged && now - note.time > this.goodMs / 1000) {
+        note.judged = true;
+        note.result = 'miss';
+        note.hitAt = this.audio.now;
+        this.stats.miss++;
+        this.stats.combo = 0;
+        this.log({
+          type: 'miss',
+          index: note.index,
+          tick: note.tick,
+          noteTime: note.time,
+          audioNow: this.audio.now,
+          beatPos: this.beatPos,
+        });
+        this.emit({ type: 'miss', note });
+      }
+    }
+
+    if (now > this.endTime) {
+      this.state = 'done';
+      this.emit({ type: 'finish' });
+    }
+  }
+
+  dispose() {
+    if (this.run) {
+      this.run.dispose();
+      this.run = null;
+    }
+  }
+
+  emit(event) {
+    if (this.onEvent) this.onEvent(event);
+  }
+
+  log(entry) {
+    if (this.onLog) this.onLog(entry);
+  }
+}
+
+
+// 程序化谱面生成器：按「关卡」递增难度。
+// 每关 12 小节：前 4 小节重复同一节奏型（让你适应），后 8 小节从本关节奏库里自由组合。
+// 事件类型：普通音符、休止符（rest）、延音线（tie，和前面同音相连、不重新起音）。
+
+const GEN_PPQ = 480;
+const BAR_TICKS = GEN_PPQ * 4;
+
+const n = (t, d) => ({ t, d });
+const r = (t, d) => ({ t, d, rest: true });
+const tie = (t, d) => ({ t, d, tie: true });
+
+const pat = (name, events) => ({
+  name,
+  events: events.map((event) => (Array.isArray(event) ? { t: event[0], d: event[1] } : event)),
+});
+
+const POOLS = {
+  simple: [
+    pat('四分音符', [[0, 480], [480, 480], [960, 480], [1440, 480]]),
+    pat('二分音符', [[0, 960], [960, 960]]),
+    pat('全音符', [[0, 1920]]),
+  ],
+  eighth: [
+    pat('八分音符', [[0, 240], [240, 240], [480, 240], [720, 240], [960, 240], [1200, 240], [1440, 240], [1680, 240]]),
+    pat('四分 + 四个八分', [[0, 480], [480, 240], [720, 240], [960, 240], [1200, 240], [1440, 480]]),
+    pat('四分 + 八分 + 八分 + 四分', [[0, 480], [480, 240], [720, 240], [960, 480], [1440, 480]]),
+    pat('两个四分 + 四个八分', [[0, 480], [480, 480], [960, 240], [1200, 240], [1440, 240], [1680, 240]]),
+  ],
+  cells16: [
+    pat('前八后十六', [[0, 240], [240, 120], [360, 120], [480, 480], [960, 480], [1440, 480]]),
+    pat('前十六后八', [[0, 120], [120, 120], [240, 240], [480, 480], [960, 480], [1440, 480]]),
+    pat('四个十六分 + 三个四分', [[0, 120], [120, 120], [240, 120], [360, 120], [480, 480], [960, 480], [1440, 480]]),
+    pat('前八后十六 ×2', [[0, 240], [240, 120], [360, 120], [480, 240], [720, 120], [840, 120], [960, 480], [1440, 480]]),
+  ],
+  dotted: [
+    pat('附点二分 + 四分', [[0, 1440], [1440, 480]]),
+    pat('附点四分 + 八分', [[0, 720], [720, 240], [960, 480], [1440, 480]]),
+    pat('附点四分 ×2', [[0, 720], [720, 240], [960, 720], [1680, 240]]),
+    pat('附点二分 + 两个八分', [[0, 1440], [1440, 240], [1680, 240]]),
+  ],
+  syncopation: [
+    pat('切分', [[0, 240], [240, 480], [720, 240], [960, 240], [1200, 480], [1680, 240]]),
+    pat('切分（跨拍）', [[0, 240], [240, 720], [960, 240], [1200, 240], [1440, 480]]),
+    pat('后半拍推进', [[0, 480], [480, 240], [720, 480], [1200, 240], [1440, 480]]),
+  ],
+  triplet: [
+    pat('三连音 + 四分', [[0, 160], [160, 160], [320, 160], [480, 480], [960, 480], [1440, 480]]),
+    pat('三连音 + 两个八分 + 两个四分', [[0, 160], [160, 160], [320, 160], [480, 240], [720, 240], [960, 480], [1440, 480]]),
+    pat('两拍三连音', [[0, 160], [160, 160], [320, 160], [480, 160], [640, 160], [800, 160], [960, 480], [1440, 480]]),
+  ],
+  rests: [
+    pat('四分 + 四分休止 ×2', [n(0, 480), r(480, 480), n(960, 480), r(1440, 480)]),
+    pat('八分 + 八分休止 + 四分 + 八分 + 八分 + 四分', [n(0, 240), r(240, 240), n(480, 480), r(960, 240), n(1200, 240), n(1440, 480)]),
+    pat('休止一拍 + 三个四分', [r(0, 480), n(480, 480), n(960, 480), n(1440, 480)]),
+    pat('八分休止 + 八分 + 三个四分', [r(0, 240), n(240, 240), n(480, 480), n(960, 480), n(1440, 480)]),
+  ],
+  ties: [
+    pat('四分延音到八分', [n(0, 480), tie(480, 240), n(720, 240), n(960, 480), n(1440, 480)]),
+    pat('二分延音到八分', [n(0, 960), tie(960, 240), n(1200, 240), n(1440, 480)]),
+    pat('八分延音到八分', [n(0, 240), tie(240, 240), n(480, 480), n(960, 480), n(1440, 480)]),
+    pat('附点四分延音', [n(0, 720), tie(720, 240), n(960, 480), n(1440, 480)]),
+  ],
+  subdiv16: [
+    pat('3/16 + 1/16', [n(0, 360), n(360, 120), n(480, 480), n(960, 480), n(1440, 480)]),
+    pat('1/16 + 1/8 + 1/16', [n(0, 120), n(120, 240), n(360, 120), n(480, 480), n(960, 480), n(1440, 480)]),
+    pat('3/16 + 1/16 ×2', [n(0, 360), n(360, 120), n(480, 360), n(840, 120), n(960, 480), n(1440, 480)]),
+    pat('1/16 + 1/8 + 1/16 ×2', [n(0, 120), n(120, 240), n(360, 120), n(480, 120), n(600, 240), n(840, 120), n(960, 480), n(1440, 480)]),
+  ],
+  hard: [
+    pat('连续反拍八分', [[0, 240], [240, 240], [480, 240], [720, 240], [960, 240], [1200, 240], [1440, 240], [1680, 240]]),
+    pat('小节尾反拍', [n(0, 480), n(480, 480), n(960, 480), n(1440, 240), n(1680, 240)]),
+    pat('弱起反拍', [r(0, 240), n(240, 240), n(480, 240), n(720, 240), n(960, 240), n(1200, 240), n(1440, 240), n(1680, 240)]),
+    pat('反拍十六分', [n(0, 120), n(120, 120), n(240, 120), n(360, 120), n(480, 120), n(600, 120), n(720, 120), n(840, 120), n(960, 480), n(1440, 480)]),
+    pat('切分尾音', [n(0, 240), n(240, 480), n(720, 240), n(960, 240), n(1200, 240), n(1440, 240), n(1680, 240)]),
+  ],
+};
+
+const LEVELS = [
+  { id: 1, name: '八分与十六分', bpm: 84, focus: '八分音符', pools: ['eighth', 'cells16'] },
+  { id: 2, name: '附点', bpm: 88, focus: '附点四分 + 八分', pools: ['dotted', 'cells16'] },
+  { id: 3, name: '切分与反拍', bpm: 92, focus: '切分', pools: ['syncopation', 'dotted'] },
+  { id: 4, name: '三连音', bpm: 96, focus: '三连音 + 四分', pools: ['triplet', 'eighth'] },
+  { id: 5, name: '休止符', bpm: 100, focus: '四分 + 四分休止 ×2', pools: ['rests', 'eighth'] },
+  { id: 6, name: '延音线', bpm: 104, focus: '四分延音到八分', pools: ['ties', 'syncopation'] },
+  { id: 7, name: '十六分细分', bpm: 108, focus: '3/16 + 1/16', pools: ['subdiv16', 'cells16'] },
+  { id: 8, name: '综合（无重复）', bpm: 112, focusBars: 0, freeBars: 12, repeatChance: 0, crossBarTies: 1, pools: ['hard', 'rests', 'ties', 'subdiv16', 'syncopation', 'triplet'] },
+  { id: 9, name: '反拍与跨小节', bpm: 116, focusBars: 0, freeBars: 12, repeatChance: 0, crossBarTies: 2, pools: ['hard', 'syncopation', 'subdiv16', 'ties'] },
+  { id: 10, name: '自由混合', bpm: 120, focusBars: 0, freeBars: 12, repeatChance: 0, crossBarTies: 2, pools: ['hard', 'rests', 'ties', 'subdiv16', 'syncopation', 'triplet', 'cells16', 'dotted', 'eighth'] },
+];
+
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function random() {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function randomSeed() {
+  return 100000 + Math.floor(Math.random() * 900000);
+}
+
+const FOCUS_BARS = 4;
+const FREE_BARS = 8;
+
+// 切分/反拍里，从弱拍开始、又跨过下一拍的长音，按传统记谱拆成「音符 + 延音线」，
+// 让拍点看得出来；判定仍然只在第一个音上。
+function splitOffbeatNotes(notes) {
+  const result = [];
+  for (const note of notes) {
+    if (note.rest || note.tick % GEN_PPQ === 0) {
+      result.push(note);
+      continue;
+    }
+    const nextBeat = (Math.floor(note.tick / GEN_PPQ) + 1) * GEN_PPQ;
+    if (note.tick + note.dur <= nextBeat) {
+      result.push(note);
+      continue;
+    }
+    const firstDur = nextBeat - note.tick;
+    result.push({ ...note, dur: firstDur });
+    result.push({ ...note, tick: nextBeat, dur: note.dur - firstDur, tie: true });
+  }
+  return result;
+}
+
+// 把某个小节第一拍改成「上一小节延音过来」，不重新起音。
+function addCrossBarTies(notes, bars, rng, count) {
+  if (!count) return notes;
+
+  const candidates = [];
+  for (let bar = 1; bar < bars; bar++) {
+    const boundary = bar * BAR_TICKS;
+    const before = notes
+      .filter((note) => note.tick < boundary)
+      .sort((a, b) => b.tick - a.tick)[0];
+    const after = notes
+      .filter((note) => note.tick >= boundary && note.tick < boundary + BAR_TICKS)
+      .sort((a, b) => a.tick - b.tick)[0];
+
+    if (!before || !after) continue;
+    if (before.rest || before.tie || before.tick + before.dur !== boundary) continue;
+    if (after.rest || after.tie || after.tick !== boundary) continue;
+    candidates.push(after);
+  }
+
+  for (let i = candidates.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [candidates[i], candidates[j]] = [candidates[j], candidates[i]];
+  }
+
+  for (let i = 0; i < Math.min(count, candidates.length); i++) {
+    candidates[i].tie = true;
+  }
+  return notes;
+}
+
+function generateChart(level = LEVELS[0], seed = randomSeed()) {
+  const rng = mulberry32(seed);
+  const patterns = level.pools.flatMap((name) => POOLS[name]);
+  const focus = patterns.find((pattern) => pattern.name === level.focus) || patterns[0];
+  const notes = [];
+  const annotations = [];
+  let bar = 0;
+  let prev = null;
+  let bag = [];
+
+  const drawUnique = () => {
+    if (!bag.length) {
+      bag = [...patterns];
+      for (let i = bag.length - 1; i > 0; i--) {
+        const j = Math.floor(rng() * (i + 1));
+        [bag[i], bag[j]] = [bag[j], bag[i]];
+      }
+      if (prev && bag[bag.length - 1] === prev) {
+        [bag[bag.length - 1], bag[0]] = [bag[0], bag[bag.length - 1]];
+      }
+    }
+    return bag.pop();
+  };
+
+  const push = (pattern) => {
+    const base = bar * BAR_TICKS;
+    for (const event of pattern.events) {
+      notes.push({
+        tick: base + event.t,
+        dur: event.d,
+        ...(event.rest ? { rest: true } : {}),
+        ...(event.tie ? { tie: true } : {}),
+      });
+    }
+    if (pattern !== prev) annotations.push({ tick: base, text: pattern.name });
+    prev = pattern;
+    bar += 1;
+  };
+
+  const focusBars = level.focusBars ?? FOCUS_BARS;
+  const freeBars = level.freeBars ?? FREE_BARS;
+  const repeatChance = level.repeatChance ?? 0.5;
+  const crossBarTies = level.crossBarTies ?? 0;
+
+  // 前面几关先重复同一个节奏型，方便适应
+  for (let i = 0; i < focusBars; i++) push(focus);
+
+  // 自由段：高关卡从洗牌袋里抽，整关不重复；early 关卡允许 50% 沿用
+  for (let i = 0; i < freeBars; i++) {
+    let pattern;
+    if (focusBars === 0 && repeatChance === 0) {
+      pattern = drawUnique();
+    } else if (prev && repeatChance > 0 && rng() < repeatChance) {
+      pattern = prev;
+    } else {
+      const choices = patterns.length > 1 ? patterns.filter((item) => item !== prev) : patterns;
+      pattern = choices[Math.floor(rng() * choices.length)];
+    }
+    push(pattern);
+  }
+
+  let notated = splitOffbeatNotes(notes);
+  notated = addCrossBarTies(notated, bar, rng, crossBarTies);
+
+  return {
+    bpm: level.bpm,
+    ppq: GEN_PPQ,
+    beatsPerBar: 4,
+    bars: bar,
+    notes: notated,
+    annotations,
+    seed,
+    generated: true,
+    level: level.id,
+    levelName: level.name,
+  };
+}
+
+
+// Canvas 渲染：以「像真实乐谱」为第一优先级。
+// - 不画贯穿谱面的判定线，改在谱表上方放一个金色播放标记
+// - 小节线 + 当前小节高亮
+// - 八分 / 十六分音符用符杠连接，而不是小旗子
+// - 单音阶段：所有音符落在同一条线上，专注节奏
+
+const TAU = Math.PI * 2;
+const SCORE_LEFT = 136;
+
+function beamCount(dur) {
+  if (dur <= 120) return 2;
+  if (dur <= 360) return 1; // 八分 / 附点八分
+  return 0;
+}
+
+class Renderer {
+  constructor(canvas) {
+    this.canvas = canvas;
+    this.ctx = canvas.getContext('2d');
+    this.rings = [];
+    this.hitErrors = [];
+    this._onResize = () => this.resize();
+    window.addEventListener('resize', this._onResize);
+    this.resize();
+  }
+
+  resize() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    this.canvas.width = Math.round(w * dpr);
+    this.canvas.height = Math.round(h * dpr);
+    this.canvas.style.width = w + 'px';
+    this.canvas.style.height = h + 'px';
+    this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    this.w = w;
+    this.h = h;
+    this.dpr = dpr;
+  }
+
+  addRing(kind) {
+    this.rings.push({ kind, t: performance.now() });
+  }
+
+  addHitError(delta, kind) {
+    if (!Number.isFinite(delta)) return;
+    this.hitErrors.push({ delta, kind, t: performance.now() });
+    if (this.hitErrors.length > 24) this.hitErrors.shift();
+  }
+
+  draw(game) {
+    const beatPos = game.state === 'idle' ? -2.2 : game.beatPos;
+    // 小节翻页模式：只在过小节线时换页，页内完全静止，不靠滚动提示节奏
+    const pageMode = game.state !== 'idle' && game.pageMode;
+    // 翻页模式下预备拍也先把第一页摆好，拍点到了不跳页
+    const viewBeat = pageMode
+      ? Math.max(4, 4 + Math.floor((beatPos - 4) / 4) * 4)
+      : beatPos;
+    const h = this.h;
+    const centerY = h * 0.47;
+    const gap = Math.max(15, Math.min(26, h * 0.027));
+    const staffTop = centerY - gap * 2;
+    const staffBot = centerY + gap * 2;
+    const judgeX = this.w * 0.26;
+    const beatPx = Math.max(88, Math.min(150, this.w / 9));
+
+    this._background();
+    this._barHighlight(game, viewBeat, beatPx, judgeX, staffTop, staffBot);
+    this._staff(game, staffTop, gap, viewBeat, beatPx, judgeX);
+    this._clef(staffTop, staffBot, gap);
+    this._notes(game, viewBeat, beatPx, judgeX, centerY, gap);
+    this._playhead(judgeX, staffBot);
+    this._rings(judgeX, centerY);
+
+    if (game.state === 'playing' && game.beatPos < game.countIn) {
+      this._countIn(game, judgeX, centerY);
+    }
+    this._beatDots(judgeX, staffBot, beatPos);
+    this._hitErrorBar(judgeX, this.h - 56);
+  }
+
+  _background() {
+    const { ctx, w, h } = this;
+    const bg = ctx.createLinearGradient(0, 0, 0, h);
+    bg.addColorStop(0, '#080b13');
+    bg.addColorStop(0.45, '#0d1322');
+    bg.addColorStop(1, '#070a11');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, w, h);
+
+    const glow = ctx.createRadialGradient(w * 0.52, h * 0.46, 0, w * 0.52, h * 0.46, Math.max(w, h) * 0.65);
+    glow.addColorStop(0, 'rgba(245, 196, 81, 0.07)');
+    glow.addColorStop(0.5, 'rgba(79, 209, 197, 0.03)');
+    glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, w, h);
+  }
+
+  /** 当前播放的小节：极淡的底色 + 谱表下方的金色光带，避免把谱面包成盒子。 */
+  _barHighlight(game, beatPos, beatPx, judgeX, top, bot) {
+    if (beatPos < 4) return;
+    const bars = game.chart?.bars || 8;
+    const bar = Math.floor((beatPos - 4) / 4);
+    if (bar < 0 || bar >= bars) return;
+
+    const gap = (bot - top) / 4;
+    const x = judgeX + (4 + bar * 4 - beatPos) * beatPx - gap * 0.6;
+    const width = beatPx * 4;
+    const left = Math.max(x, SCORE_LEFT);
+    const right = Math.min(x + width, this.w);
+    if (right <= left) return;
+    const { ctx } = this;
+
+    ctx.save();
+    ctx.fillStyle = 'rgba(245, 196, 81, 0.022)';
+    ctx.fillRect(left, top - 12, right - left, (bot - top) + 24);
+
+    const g = ctx.createLinearGradient(x, 0, x + width, 0);
+    g.addColorStop(0, 'rgba(245, 196, 81, 0)');
+    g.addColorStop(0.14, 'rgba(245, 196, 81, 0.55)');
+    g.addColorStop(0.86, 'rgba(245, 196, 81, 0.55)');
+    g.addColorStop(1, 'rgba(245, 196, 81, 0)');
+    ctx.fillStyle = g;
+    ctx.shadowColor = 'rgba(245, 196, 81, 0.4)';
+    ctx.shadowBlur = 12;
+    ctx.fillRect(left, bot + 7, right - left, 2);
+    ctx.restore();
+  }
+
+  _staff(game, top, gap, beatPos, beatPx, judgeX) {
+    const { ctx, w } = this;
+    const bot = top + gap * 4;
+    const bars = game.chart?.bars || 8;
+    const songEnd = 4 + bars * 4;
+    const currentBar = beatPos >= 4 ? Math.floor((beatPos - 4) / 4) : -1;
+
+    ctx.save();
+    ctx.strokeStyle = 'rgba(233, 226, 210, 0.36)';
+    ctx.lineWidth = 1.2;
+    for (let i = 0; i < 5; i++) {
+      const y = top + i * gap;
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(w, y);
+      ctx.stroke();
+    }
+
+    const xAt = (beat) => judgeX + (beat - beatPos) * beatPx;
+    const first = Math.floor(beatPos - judgeX / beatPx) - 1;
+    const last = Math.ceil(beatPos + (w - judgeX) / beatPx) + 1;
+
+    for (let beat = Math.max(0, first); beat <= last; beat++) {
+      if (beat % 4 !== 0) continue;
+      // 小节线比「时间点」略向左，让第一拍的符头落在线的右侧
+      const x = xAt(beat) - gap * 0.6;
+      if (x < SCORE_LEFT || x > w + 2) continue;
+
+      const isFinal = beat === songEnd;
+      ctx.strokeStyle = isFinal ? 'rgba(233, 226, 210, 0.52)' : 'rgba(233, 226, 210, 0.20)';
+      ctx.lineWidth = isFinal ? 2 : 1.3;
+      ctx.beginPath();
+      ctx.moveTo(x, top);
+      ctx.lineTo(x, bot);
+      ctx.stroke();
+
+      if (isFinal) {
+        ctx.beginPath();
+        ctx.moveTo(x + 5, top);
+        ctx.lineTo(x + 5, bot);
+        ctx.stroke();
+      } else if (beat >= 4) {
+        const number = beat / 4;
+        const isCurrent = number - 1 === currentBar;
+        ctx.fillStyle = isCurrent ? 'rgba(245, 196, 81, 0.9)' : 'rgba(233, 226, 210, 0.26)';
+        ctx.font = `${isCurrent ? 600 : 500} ${Math.round(gap * 0.62)}px -apple-system, "PingFang SC", sans-serif`;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'alphabetic';
+        ctx.fillText(String(number), x + 6, top - gap * 1.6);
+      }
+    }
+
+    ctx.restore();
+  }
+
+  _notes(game, beatPos, beatPx, judgeX, centerY, gap) {
+    const { ctx, w } = this;
+    const now = game.audio?.now ?? 0;
+    const ppq = game.chart?.ppq || 480;
+    const notes = game.notes || [];
+    if (!notes.length) return;
+
+    const xAt = (n) => judgeX + (4 + n.tick / ppq - beatPos) * beatPx;
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(SCORE_LEFT, 0, w - SCORE_LEFT, this.h);
+    ctx.clip();
+    const alphaAt = (n) => {
+      if (n.judged) {
+        if (n.result === 'miss') return 0.35;
+        const age = now - n.hitAt;
+        return Math.max(0, 0.4 - age * 1.1);
+      }
+      const x = xAt(n);
+      if (x < judgeX) return Math.max(0.12, 1 - (judgeX - x) / (beatPx * 1.6));
+      return 1;
+    };
+    const colorAt = (n) => {
+      if (!n.judged) return '#f3e7cf';
+      if (n.result === 'miss') return '#c05a63';
+      return n.result === 'perfect' ? '#f5c451' : '#6fe0d4';
+    };
+
+    // 符杠分组：同一拍内、时值 < 一拍、首尾相接的音符连起来
+    const groups = [];
+    let current = [];
+    for (const note of notes) {
+      const beatIndex = Math.floor(note.tick / ppq);
+      if (note.rest || !note.dur || note.dur >= ppq) {
+        if (current.length) groups.push(current);
+        current = [];
+        continue;
+      }
+      if (current.length) {
+        const prev = current[current.length - 1];
+        const sameBeat = Math.floor(prev.tick / ppq) === beatIndex;
+        const contiguous = prev.tick + prev.dur === note.tick;
+        if (!sameBeat || !contiguous) {
+          groups.push(current);
+          current = [];
+        }
+      }
+      current.push(note);
+    }
+    if (current.length) groups.push(current);
+
+    const beamed = new Set();
+    for (const group of groups) {
+      if (group.length >= 2) for (const note of group) beamed.add(note);
+    }
+
+    // 先画符杠（在符头下层），再画符头
+    const stemLen = gap * 3.1;
+    const stemTop = centerY - stemLen;
+    for (const group of groups) {
+      if (group.length < 2) continue;
+      const xs = group.map(xAt);
+      if (xs[xs.length - 1] < -60 || xs[0] > w + 60) continue;
+
+      let alpha = 0;
+      for (const note of group) alpha = Math.max(alpha, alphaAt(note));
+      if (alpha <= 0.03) continue;
+
+      const ref = group.find((n) => !n.judged) || group[0];
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = colorAt(ref);
+
+      const sw = gap * 0.12;
+      ctx.fillRect(xs[0] + sw * 3.8, stemTop, xs[xs.length - 1] - xs[0] + sw, gap * 0.24);
+
+      // 16 分音符的副符杠：只连相邻的 16 分；端点用朝内的短副杠，绝不伸出最后一个符干
+      for (let i = 0; i < group.length; i++) {
+        if (beamCount(group[i].dur) < 2) continue;
+        const prev = i > 0 ? group[i - 1] : null;
+        const next = i < group.length - 1 ? group[i + 1] : null;
+        const prevIs16 = prev ? beamCount(prev.dur) >= 2 : false;
+        const nextIs16 = next ? beamCount(next.dur) >= 2 : false;
+
+        let x1;
+        let x2;
+        if (nextIs16) {
+          // 右邻也是 16 分：画满这一格（下一格由下一个音负责，不重复）
+          x1 = xs[i];
+          x2 = xs[i + 1];
+        } else if (prevIs16) {
+          // 左邻是 16 分：这一格已经由左邻画过
+          continue;
+        } else if (prev) {
+          // 右邻不是 16 分：在符干左侧画短副杠
+          x2 = xs[i];
+          x1 = Math.max(xs[i] - beatPx * 0.30, xs[i - 1] + gap * 0.5);
+        } else if (next) {
+          // 左邻不是 16 分：在符干右侧画短副杠
+          x1 = xs[i];
+          x2 = Math.min(xs[i] + beatPx * 0.30, xs[i + 1] - gap * 0.5);
+        } else {
+          continue;
+        }
+
+        if (x2 - x1 < 2) continue;
+        ctx.fillRect(x1 + sw * 3.8, stemTop + gap * 0.26, x2 - x1 + sw, gap * 0.21);
+      }
+
+      if (group.length === 3 && group.every((n) => n.dur === 160)) {
+        const midX = (xs[0] + xs[2]) / 2 + 8;
+        ctx.fillStyle = 'rgba(245, 196, 81, 0.85)';
+        ctx.font = `600 ${Math.round(gap * 0.62)}px -apple-system, "PingFang SC", sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.fillText('3', midX, stemTop - 7);
+      }
+
+      ctx.restore();
+    }
+
+    let previous = null;
+    let previousX = null;
+    for (const note of notes) {
+      const x = xAt(note);
+      if (x < -70 || x > w + 70) {
+        previous = note;
+        previousX = x;
+        continue;
+      }
+      const alpha = alphaAt(note);
+
+      if (note.rest) {
+        if (alpha > 0.01) this._rest(x, centerY, note, alpha, gap);
+        previous = note;
+        previousX = x;
+        continue;
+      }
+
+      if (alpha <= 0.01) {
+        previous = note;
+        previousX = x;
+        continue;
+      }
+
+      this._note(x, centerY, note, alpha, colorAt(note), beamed.has(note), gap);
+      if (note.tie && previous && !previous.rest) {
+        this._tie(previousX, x, centerY, alpha, gap);
+      }
+      previous = note;
+      previousX = x;
+    }
+
+    ctx.globalAlpha = 1;
+    ctx.restore();
+  }
+
+  _rest(x, y, note, alpha, gap) {
+    const { ctx } = this;
+    const color = `rgba(243, 231, 207, ${0.72 * alpha})`;
+
+    ctx.save();
+    ctx.fillStyle = color;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = Math.max(1.5, gap * 0.09);
+    ctx.lineCap = 'round';
+
+    if (note.dur <= 240) {
+      // 八分 / 十六分休止：斜线 + 点
+      ctx.beginPath();
+      ctx.moveTo(x - gap * 0.08, y - gap * 0.55);
+      ctx.lineTo(x + gap * 0.28, y + gap * 0.18);
+      ctx.stroke();
+      if (note.dur <= 120) {
+        ctx.beginPath();
+        ctx.moveTo(x - gap * 0.28, y - gap * 0.38);
+        ctx.lineTo(x + gap * 0.08, y + gap * 0.35);
+        ctx.stroke();
+      }
+      ctx.beginPath();
+      ctx.arc(x - gap * 0.22, y - gap * 0.12, gap * 0.07, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      // 四分休止：锯齿
+      ctx.beginPath();
+      ctx.moveTo(x - gap * 0.16, y - gap * 0.62);
+      ctx.lineTo(x + gap * 0.16, y - gap * 0.16);
+      ctx.lineTo(x - gap * 0.10, y + gap * 0.06);
+      ctx.lineTo(x + gap * 0.20, y + gap * 0.62);
+      ctx.lineTo(x - gap * 0.02, y + gap * 0.30);
+      ctx.lineTo(x + gap * 0.10, y);
+      ctx.lineTo(x - gap * 0.18, y - gap * 0.22);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
+
+  _tie(fromX, toX, y, alpha, gap) {
+    const { ctx } = this;
+    ctx.save();
+    ctx.strokeStyle = `rgba(243, 231, 207, ${0.7 * alpha})`;
+    ctx.lineWidth = Math.max(1.5, gap * 0.09);
+    ctx.beginPath();
+    ctx.moveTo(fromX + gap * 0.55, y - gap * 0.18);
+    ctx.quadraticCurveTo((fromX + toX) / 2, y - gap * 0.95, toX - gap * 0.55, y - gap * 0.18);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  _note(x, y, note, alpha, color, beamed, gap) {
+    const { ctx } = this;
+    const stemX = x + gap * 0.44;
+    const stemTop = y - gap * 3.1;
+    const stemW = gap * 0.12;
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = color;
+    ctx.strokeStyle = color;
+
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(-0.33);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, gap * 0.52, gap * 0.36, 0, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+
+    ctx.fillRect(stemX, stemTop, stemW, gap * 3.1);
+
+    if (!beamed) {
+      const flags = beamCount(note.dur);
+      const k = gap / 19;
+      for (let i = 0; i < flags; i++) {
+        const fy = stemTop + i * 9 * k;
+        ctx.beginPath();
+        ctx.moveTo(stemX + stemW, fy);
+        ctx.bezierCurveTo(stemX + 17 * k, fy + 2 * k, stemX + 16 * k, fy + 15 * k, stemX + 5 * k, fy + 21 * k);
+        ctx.bezierCurveTo(stemX + 11 * k, fy + 11 * k, stemX + 8 * k, fy + 6 * k, stemX + stemW, fy + 8 * k);
+        ctx.fill();
+      }
+    }
+
+    if (note.dur === 1440 || note.dur === 720 || note.dur === 360) {
+      ctx.beginPath();
+      ctx.arc(x + gap * 1.0, y, gap * 0.15, 0, TAU);
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
+
+  /** 谱表下方的金色播放标记：提示「现在」，但不切割谱面。 */
+  _playhead(x, bot) {
+    const { ctx } = this;
+    ctx.save();
+    ctx.fillStyle = 'rgba(245, 196, 81, 0.92)';
+    ctx.shadowColor = 'rgba(245, 196, 81, 0.55)';
+    ctx.shadowBlur = 14;
+    ctx.beginPath();
+    ctx.moveTo(x, bot + 15);
+    ctx.lineTo(x - 7, bot + 30);
+    ctx.lineTo(x + 7, bot + 30);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  _clef(top, bot, gap) {
+    const { ctx } = this;
+    const size = Math.round(gap * 6.2);
+    const glyph = '\u{1D11E}';
+
+    ctx.save();
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    ctx.font = `${size}px "Apple Symbols", "Bravura", "Noto Music", serif`;
+
+    const m = ctx.measureText(glyph);
+    const ascent = m.actualBoundingBoxAscent || size * 0.78;
+    const descent = m.actualBoundingBoxDescent || size * 0.12;
+    const glyphH = ascent + descent;
+    const gLine = top + gap * 3;
+    const baseline = gLine + ascent - glyphH * 0.7;
+
+    ctx.fillStyle = 'rgba(233, 226, 210, 0.55)';
+    ctx.fillText(glyph, 14, baseline);
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = 'rgba(233, 226, 210, 0.48)';
+    ctx.font = `600 ${Math.round(gap * 1.1)}px -apple-system, "PingFang SC", sans-serif`;
+    const tsX = 14 + size * 0.70;
+    ctx.fillText('4', tsX, top + gap * 1.55);
+    ctx.fillText('4', tsX, top + gap * 3.55);
+    ctx.restore();
+  }
+
+  _rings(x, y) {
+    const { ctx } = this;
+    const now = performance.now();
+    this.rings = this.rings.filter((r) => now - r.t < 500);
+
+    for (const ring of this.rings) {
+      const p = (now - ring.t) / 500;
+      const radius = 12 + p * 54;
+      ctx.beginPath();
+      ctx.arc(x, y, radius, 0, TAU);
+      ctx.strokeStyle = ring.kind === 'perfect'
+        ? `rgba(245, 196, 81, ${0.75 * (1 - p)})`
+        : `rgba(79, 209, 197, ${0.6 * (1 - p)})`;
+      ctx.lineWidth = 3 * (1 - p) + 1;
+      ctx.stroke();
+    }
+  }
+
+  _countIn(game, x, centerY) {
+    const { ctx } = this;
+    const beat = game.beatPos;
+    if (beat > game.countIn) return;
+    const num = 4 - Math.floor(beat);
+
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    if (num >= 1 && num <= 4) {
+      ctx.globalAlpha = 0.85;
+      ctx.fillStyle = 'rgba(245, 196, 81, 0.9)';
+      ctx.font = '800 84px -apple-system, "PingFang SC", sans-serif';
+      ctx.fillText(String(num), x, centerY - this.h * 0.14);
+    }
+
+    ctx.globalAlpha = 0.9;
+    ctx.fillStyle = 'rgba(233, 226, 210, 0.5)';
+    ctx.font = '600 14px -apple-system, "PingFang SC", sans-serif';
+    ctx.fillText('准备', x, centerY - this.h * 0.055);
+    ctx.restore();
+  }
+
+  /** 游戏内实时 hit error bar：每一下的早/晚都看得见。 */
+  _hitErrorBar(x, y) {
+    if (!this.hitErrors.length) return;
+    const { ctx } = this;
+    const half = 110;
+    const now = performance.now();
+
+    ctx.save();
+    ctx.textBaseline = 'middle';
+
+    ctx.strokeStyle = 'rgba(233, 226, 210, 0.14)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(x - half, y);
+    ctx.lineTo(x + half, y);
+    ctx.stroke();
+
+    ctx.strokeStyle = 'rgba(245, 196, 81, 0.5)';
+    ctx.beginPath();
+    ctx.moveTo(x, y - 11);
+    ctx.lineTo(x, y + 11);
+    ctx.stroke();
+
+    ctx.font = '10px -apple-system, "PingFang SC", sans-serif';
+    ctx.fillStyle = 'rgba(233, 226, 210, 0.32)';
+    ctx.textAlign = 'left';
+    ctx.fillText('早', x - half, y + 4);
+    ctx.textAlign = 'right';
+    ctx.fillText('晚', x + half, y + 4);
+
+    for (const hit of this.hitErrors) {
+      const age = now - hit.t;
+      if (age > 4000) continue;
+      const alpha = Math.max(0, 1 - age / 4000);
+      const px = x + Math.max(-1, Math.min(1, hit.delta / 150)) * half;
+      ctx.globalAlpha = 0.9 * alpha;
+      ctx.fillStyle = hit.kind === 'perfect' ? '#f5c451' : '#6fe0d4';
+      ctx.fillRect(px - 1.5, y - 7, 3, 14);
+    }
+
+    ctx.globalAlpha = 1;
+    const recent = this.hitErrors.slice(-10);
+    if (recent.length) {
+      const avg = recent.reduce((sum, hit) => sum + hit.delta, 0) / recent.length;
+      ctx.fillStyle = 'rgba(233, 226, 210, 0.38)';
+      ctx.textAlign = 'left';
+      ctx.fillText(`平均 ${avg >= 0 ? '+' : ''}${Math.round(avg)}ms`, x + half + 14, y + 4);
+    }
+
+    ctx.restore();
+  }
+
+  _beatDots(x, staffBot, beatPos) {
+    const { ctx, h } = this;
+    const y = Math.min(h - 46, staffBot + Math.max(54, h * 0.09));
+    const active = beatPos >= 0 ? ((Math.floor(beatPos) % 4) + 4) % 4 : -1;
+
+    ctx.save();
+    for (let i = 0; i < 4; i++) {
+      const dotX = x - 33 + i * 22;
+      ctx.beginPath();
+      ctx.arc(dotX, y, i === active ? 5 : 3, 0, TAU);
+      ctx.fillStyle = i === active ? '#f5c451' : 'rgba(233, 226, 210, 0.16)';
+      if (i === active) {
+        ctx.shadowColor = 'rgba(245, 196, 81, 0.6)';
+        ctx.shadowBlur = 12;
+      }
+      ctx.fill();
+      ctx.shadowBlur = 0;
+    }
+    ctx.restore();
+  }
+}
+
+
+// 关卡结束后的「时值纸带」：每个点是一个音，纵向是早了/晚了几毫秒。
+
+function timingStats(notes) {
+  const judged = notes.filter((n) => n.judged && n.result !== 'miss' && Number.isFinite(n.delta));
+  const deltas = judged.map((n) => n.delta);
+  const miss = notes.filter((n) => n.result === 'miss').length;
+
+  if (!deltas.length) {
+    return { count: 0, miss, avg: 0, median: 0, stdev: 0, early: 0, late: 0 };
+  }
+
+  const sorted = [...deltas].sort((a, b) => a - b);
+  const avg = deltas.reduce((a, b) => a + b, 0) / deltas.length;
+  const median = sorted[Math.floor(sorted.length / 2)];
+  const variance = deltas.reduce((a, b) => a + (b - avg) ** 2, 0) / deltas.length;
+
+  return {
+    count: deltas.length,
+    miss,
+    avg,
+    median,
+    stdev: Math.sqrt(variance),
+    early: deltas.filter((d) => d < 0).length,
+    late: deltas.filter((d) => d > 0).length,
+  };
+}
+
+function drawTimingChart(canvas, notes) {
+  const W = 1040;
+  const H = 300;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width = W * dpr;
+  canvas.height = H * dpr;
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+
+  const padL = 76;
+  const padR = 24;
+  const padT = 30;
+  const padB = 42;
+  const midY = padT + (H - padT - padB) / 2;
+  const maxDelta = 150;
+  const scale = (H - padT - padB) / 2 / maxDelta;
+
+  ctx.font = '17px -apple-system, "PingFang SC", sans-serif';
+  ctx.textBaseline = 'middle';
+
+  for (const value of [100, 50, 0, -50, -100]) {
+    const y = midY - value * scale;
+    ctx.strokeStyle = value === 0 ? 'rgba(245, 196, 81, 0.5)' : 'rgba(233, 226, 210, 0.10)';
+    ctx.lineWidth = value === 0 ? 1.5 : 1;
+    ctx.beginPath();
+    ctx.moveTo(padL, y);
+    ctx.lineTo(W - padR, y);
+    ctx.stroke();
+
+    ctx.fillStyle = 'rgba(233, 226, 210, 0.42)';
+    ctx.textAlign = 'right';
+    ctx.fillText(value === 0 ? '0' : `${value > 0 ? '+' : ''}${value}`, padL - 12, y);
+  }
+
+  ctx.textAlign = 'left';
+  ctx.fillStyle = 'rgba(233, 226, 210, 0.45)';
+  ctx.fillText('早', padL, padT + 4);
+  ctx.fillText('晚', padL, H - padB - 4);
+
+  const n = notes.length || 1;
+  const step = (W - padL - padR) / n;
+
+  notes.forEach((note, index) => {
+    const x = padL + step * (index + 0.5);
+
+    if (note.result === 'miss') {
+      const y = H - padB + 8;
+      ctx.strokeStyle = 'rgba(224, 108, 117, 0.85)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(x - 4, y - 4);
+      ctx.lineTo(x + 4, y + 4);
+      ctx.moveTo(x + 4, y - 4);
+      ctx.lineTo(x - 4, y + 4);
+      ctx.stroke();
+      return;
+    }
+
+    if (!note.judged || !Number.isFinite(note.delta)) return;
+    const delta = Math.max(-maxDelta, Math.min(maxDelta, note.delta));
+    const y = midY - delta * scale;
+    ctx.beginPath();
+    ctx.arc(x, y, 4.5, 0, Math.PI * 2);
+    ctx.fillStyle = note.result === 'perfect' ? '#f5c451' : '#6fe0d4';
+    ctx.fill();
+  });
+
+  ctx.textAlign = 'right';
+  ctx.fillStyle = 'rgba(233, 226, 210, 0.3)';
+  ctx.font = '15px -apple-system, "PingFang SC", sans-serif';
+  ctx.fillText('毫秒（早 ← → 晚）', W - padR, H - 12);
+}
+
+
+
+const $ = (id) => document.getElementById(id);
+
+const canvas = $('stage');
+const renderer = new Renderer(canvas);
+
+const startScreen = $('startScreen');
+const resultScreen = $('resultScreen');
+const pauseScreen = $('pauseScreen');
+const pauseBtn = $('pauseBtn');
+const pauseInfo = $('pauseInfo');
+const pauseSpeed = $('pauseSpeed');
+const pauseBpm = $('pauseBpm');
+const pauseBarSelect = $('pauseBarSelect');
+const listenStatus = $('listenStatus');
+const judgeBox = $('judge');
+const judgeLabel = $('judgeLabel');
+const judgeMs = $('judgeMs');
+const progressEl = $('progress');
+const offsetInput = $('offset');
+const offsetVal = $('offsetVal');
+const visualOffsetInput = $('visualOffset');
+const visualOffsetVal = $('visualOffsetVal');
+const padToggle = $('padToggle');
+const pageModeToggle = $('pageMode');
+const seedLine = $('seedLine');
+const volumeInput = $('volume');
+const volumeVal = $('volumeVal');
+const speedInput = $('speed');
+const speedVal = $('speedVal');
+
+const hudEls = {
+  score: $('score'),
+  combo: $('combo'),
+  acc: $('acc'),
+  bar: $('barInfo'),
+  count: $('countInfo'),
+};
+const hudCache = { score: null, combo: null, acc: null, bar: null, count: null };
+
+let audio = null;
+let game = null;
+let shownResult = false;
+let paused = false;
+
+const diag = new Diagnostics();
+window.__staffbeatDiag = diag;
+let lastTap = null;
+
+const debugMode = new URLSearchParams(location.search).get('debug') === '1';
+const debugHud = $('debugHud');
+if (debugMode) debugHud.classList.remove('hidden');
+
+// ---------- 延迟补偿 ----------
+
+let audioOffsetMs = Number(localStorage.getItem('staffbeat.offset') || 0);
+if (!Number.isFinite(audioOffsetMs)) audioOffsetMs = 0;
+audioOffsetMs = Math.max(-200, Math.min(400, audioOffsetMs));
+
+let visualOffsetMs = Number(localStorage.getItem('staffbeat.visualOffset') ?? audioOffsetMs);
+if (!Number.isFinite(visualOffsetMs)) visualOffsetMs = audioOffsetMs;
+visualOffsetMs = Math.max(-200, Math.min(400, visualOffsetMs));
+
+offsetInput.value = String(audioOffsetMs);
+offsetVal.textContent = `${audioOffsetMs} ms`;
+visualOffsetInput.value = String(visualOffsetMs);
+visualOffsetVal.textContent = `${visualOffsetMs} ms`;
+
+offsetInput.addEventListener('input', () => {
+  audioOffsetMs = Number(offsetInput.value) || 0;
+  offsetVal.textContent = `${audioOffsetMs} ms`;
+  localStorage.setItem('staffbeat.offset', String(audioOffsetMs));
+});
+
+visualOffsetInput.addEventListener('input', () => {
+  visualOffsetMs = Number(visualOffsetInput.value) || 0;
+  visualOffsetVal.textContent = `${visualOffsetMs} ms`;
+  localStorage.setItem('staffbeat.visualOffset', String(visualOffsetMs));
+});
+
+window.__staffbeatApplyOffsets = (audioMs, visualMs) => {
+  audioOffsetMs = Math.max(-200, Math.min(400, Math.round(audioMs)));
+  visualOffsetMs = Math.max(-200, Math.min(400, Math.round(visualMs)));
+  offsetInput.value = String(audioOffsetMs);
+  offsetVal.textContent = `${audioOffsetMs} ms`;
+  visualOffsetInput.value = String(visualOffsetMs);
+  visualOffsetVal.textContent = `${visualOffsetMs} ms`;
+  localStorage.setItem('staffbeat.offset', String(audioOffsetMs));
+  localStorage.setItem('staffbeat.visualOffset', String(visualOffsetMs));
+};
+
+// ---------- 背景和声开关（默认关） ----------
+
+let padOn = localStorage.getItem('staffbeat.pad') === '1';
+padToggle.checked = padOn;
+padToggle.addEventListener('change', () => {
+  padOn = padToggle.checked;
+  localStorage.setItem('staffbeat.pad', padOn ? '1' : '0');
+});
+
+let pageModeOn = localStorage.getItem('staffbeat.pageMode') !== '0';
+pageModeToggle.checked = pageModeOn;
+pageModeToggle.addEventListener('change', () => {
+  pageModeOn = pageModeToggle.checked;
+  localStorage.setItem('staffbeat.pageMode', pageModeOn ? '1' : '0');
+});
+
+// ---------- 音量 ----------
+
+let volume = Number(localStorage.getItem('staffbeat.volume') ?? 70);
+if (!Number.isFinite(volume)) volume = 70;
+volume = Math.max(0, Math.min(100, volume));
+volumeInput.value = String(volume);
+volumeVal.textContent = `${volume}%`;
+volumeInput.addEventListener('input', () => {
+  volume = Number(volumeInput.value) || 0;
+  volumeVal.textContent = `${volume}%`;
+  localStorage.setItem('staffbeat.volume', String(volume));
+  if (audio) audio.setVolume(volume / 100);
+});
+
+// ---------- 速度（相对关卡 BPM 的百分比） ----------
+
+let speedPct = Number(localStorage.getItem('staffbeat.speed') ?? 100);
+if (!Number.isFinite(speedPct)) speedPct = 100;
+speedPct = Math.max(50, Math.min(120, speedPct));
+speedInput.value = String(speedPct);
+speedInput.addEventListener('input', () => {
+  speedPct = Number(speedInput.value) || 100;
+  localStorage.setItem('staffbeat.speed', String(speedPct));
+  refreshSpeedLabel();
+});
+
+// ---------- 关卡进度 ----------
+
+let levelIndex = Number(localStorage.getItem('staffbeat.level') ?? 0);
+if (!Number.isInteger(levelIndex) || levelIndex < 0 || levelIndex >= LEVELS.length) levelIndex = 0;
+const levelInfo = $('levelInfo');
+const levelPicker = $('levelPicker');
+
+LEVELS.forEach((level, index) => {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.textContent = String(level.id);
+  button.title = level.name;
+  button.addEventListener('click', () => {
+    levelIndex = index;
+    localStorage.setItem('staffbeat.level', String(levelIndex));
+    refreshLevelInfo();
+  });
+  levelPicker.appendChild(button);
+});
+
+function currentBpm() {
+  return Math.round((LEVELS[levelIndex].bpm * speedPct) / 100);
+}
+
+function refreshSpeedLabel() {
+  speedVal.textContent = `${currentBpm()} BPM`;
+}
+
+function refreshLevelInfo() {
+  const level = LEVELS[levelIndex];
+  levelInfo.textContent = `第 ${levelIndex + 1} / ${LEVELS.length} 关 · ${level.name} · 基准 ${level.bpm} BPM`;
+  $('startBtn').textContent = `开始第 ${levelIndex + 1} 关`;
+  [...levelPicker.children].forEach((button, index) => {
+    button.classList.toggle('active', index === levelIndex);
+  });
+  refreshSpeedLabel();
+}
+refreshLevelInfo();
+
+// ---------- 开始界面的静态谱面装饰 ----------
+
+const idleGame = {
+  state: 'idle',
+  beatPos: -2.2,
+  chart: CHART,
+  audio: { now: 0 },
+  notes: CHART.notes.slice(0, 14).map((n) => ({ ...n, judged: false, result: null, hitAt: 0 })),
+};
+
+// ---------- 开局 ----------
+
+async function startGame() {
+  stopDemo();
+  stopBarDemo();
+  paused = false;
+  if (game) game.paused = false;
+  pauseScreen.classList.add('hidden');
+  pauseBtn.textContent = '暂停';
+
+  // 从暂停面板「变速重来」时，先停掉旧局，避免音频加载期间旧谱继续判定
+  if (game && game.state === 'playing') {
+    if (diag.current) {
+      diag.finish({ ...game.stats, accuracy: game.accuracy }, true);
+    }
+    game.dispose();
+    game = null;
+    shownResult = false;
+  }
+
+  try {
+    if (!audio) {
+      audio = new AudioEngine();
+      audio.setVolume(volume / 100);
+    }
+    await audio.resume();
+    await audio.load();
+  } catch (err) {
+    console.error('无法启动音频', err);
+    paused = false;
+    if (game) game.paused = false;
+    pauseScreen.classList.add('hidden');
+    resultScreen.classList.add('hidden');
+    startScreen.classList.remove('hidden');
+    pauseBtn.textContent = '暂停';
+    return;
+  }
+
+  if (diag.current) {
+    diag.finish(game ? { ...game.stats, accuracy: game.accuracy } : {}, true);
+  }
+  if (game) game.dispose();
+
+  // 每局现场生成一首新谱：序列不重复，节奏型重复
+  const chart = generateChart(LEVELS[levelIndex]);
+  chart.bpm = currentBpm();
+
+  game = new Game(audio, chart);
+  game.onEvent = onEvent;
+  game.onLog = (entry) => {
+    if (entry.type === 'tap') {
+      diag.tap(entry);
+      lastTap = entry;
+    } else if (entry.type === 'note') {
+      diag.note(entry);
+    } else if (entry.type === 'miss') {
+      diag.miss(entry);
+    }
+  };
+
+  diag.start({
+    ua: navigator.userAgent,
+    screen: { w: window.innerWidth, h: window.innerHeight, dpr: window.devicePixelRatio || 1 },
+    level: { id: LEVELS[levelIndex].id, name: LEVELS[levelIndex].name, bpm: chart.bpm },
+    seed: chart.seed,
+    config: {
+      audioOffsetMs,
+      visualOffsetMs,
+      latencyMs: audio.latency() * 1000,
+      baseLatencyMs: (audio.ctx.baseLatency || 0) * 1000,
+      outputLatencyMs: (audio.ctx.outputLatency || 0) * 1000,
+      perfectMs: game.perfectMs,
+      goodMs: game.goodMs,
+      countIn: game.countIn,
+    },
+  });
+  lastTap = null;
+
+  game.start(audioOffsetMs, { pad: padOn, pageMode: pageModeOn, visualOffset: visualOffsetMs });
+  seedLine.textContent = `谱面 #${chart.seed} · 每局现场生成`;
+
+  shownResult = false;
+  renderer.rings.length = 0;
+  renderer.hitErrors = [];
+  hudCache.bar = null;
+  hudCache.count = null;
+  startScreen.classList.add('hidden');
+  resultScreen.classList.add('hidden');
+}
+
+// ---------- 退出本局 ----------
+
+function exitToStart() {
+  if (!game) return;
+  stopDemo();
+  stopBarDemo();
+  paused = false;
+  game.paused = false;
+  pauseScreen.classList.add('hidden');
+  pauseBtn.textContent = '暂停';
+  if (diag.current) {
+    diag.finish({ ...game.stats, accuracy: game.accuracy }, true);
+  }
+  game.dispose();
+  game = null;
+  shownResult = false;
+  resultScreen.classList.add('hidden');
+  startScreen.classList.remove('hidden');
+  hudCache.bar = null;
+  hudCache.count = null;
+  progressEl.style.width = '0%';
+  setHud('score', 0);
+  setHud('combo', 0);
+  setHud('acc', '100%');
+  setHud('bar', '准备');
+  setHud('count', '');
+  refreshLevelInfo();
+}
+
+$('exitBtn').addEventListener('click', exitToStart);
+
+// ---------- 听一遍正确答案 ----------
+
+let demoRun = null;
+let demoTimeout = null;
+
+let barDemoEngine = null;
+let barDemoRun = null;
+let barDemoTimer = null;
+let barDemoToken = 0;
+
+function stopDemo() {
+  if (demoTimeout) {
+    clearTimeout(demoTimeout);
+    demoTimeout = null;
+  }
+  if (demoRun) {
+    demoRun.dispose();
+    demoRun = null;
+  }
+  const button = $('listenBtn');
+  if (button) button.textContent = '听一遍正确答案';
+}
+
+function playDemo() {
+  if (demoRun) {
+    stopDemo();
+    return;
+  }
+  if (!game || !audio) return;
+
+  const chart = game.chart;
+  const run = audio.createRun();
+  const spb = 60 / chart.bpm;
+  const start = audio.now + 0.8;
+  const countIn = 4;
+  const totalBeats = countIn + chart.bars * chart.beatsPerBar;
+
+  demoRun = run;
+  for (let beat = 0; beat <= totalBeats; beat++) {
+    run.click(start + beat * spb, beat % 4 === 0);
+  }
+  for (const note of chart.notes) {
+    if (note.rest || note.tie) continue;
+    run.demoNote(start + (countIn + note.tick / chart.ppq) * spb);
+  }
+
+  $('listenBtn').textContent = '播放中…（点此停止）';
+  demoTimeout = setTimeout(stopDemo, (0.8 + totalBeats * spb + 0.8) * 1000);
+}
+
+// ---------- 暂停 / 变速 / 2 小节试听 ----------
+
+function updatePauseBpm() {
+  const pct = Number(pauseSpeed.value) || speedPct;
+  const bpm = Math.round((LEVELS[levelIndex].bpm * pct) / 100);
+  pauseBpm.textContent = `${bpm} BPM`;
+  $('speedRestartBtn').textContent = `以 ${bpm} BPM 重来`;
+}
+
+function populatePauseBars() {
+  if (!game) return;
+  const bars = game.chart.bars;
+  pauseBarSelect.innerHTML = '';
+  for (let i = 0; i < bars - 1; i++) {
+    const option = document.createElement('option');
+    option.value = String(i);
+    option.textContent = `第 ${i + 1}–${i + 2} 小节`;
+    pauseBarSelect.appendChild(option);
+  }
+  const raw = Math.floor((game.beatPos - game.countIn) / game.chart.beatsPerBar);
+  // 默认选「前一小节 + 当前小节」；当前是第一小节时退回第 1–2 小节
+  const start = Math.max(0, Math.min(bars - 2, raw - 1));
+  pauseBarSelect.value = String(start);
+}
+
+async function pauseGame() {
+  if (!game || game.state !== 'playing' || paused) return;
+  paused = true;
+  game.paused = true;
+  stopBarDemo();
+
+  const chart = game.chart;
+  const rawBar = Math.floor((game.beatPos - game.countIn) / chart.beatsPerBar);
+  const bar = Math.max(1, Math.min(chart.bars, rawBar + 1));
+  pauseInfo.textContent = `第 ${bar} / ${chart.bars} 小节 · ${currentBpm()} BPM`;
+  pauseSpeed.value = String(speedPct);
+  updatePauseBpm();
+  populatePauseBars();
+  listenStatus.textContent = '';
+  pauseScreen.classList.remove('hidden');
+  pauseBtn.textContent = '继续';
+
+  try {
+    await audio?.suspend();
+  } catch (err) {
+    console.warn('暂停音频失败', err);
+  }
+}
+
+async function resumeGame() {
+  if (!paused) return;
+  stopBarDemo();
+  try {
+    await audio?.resume();
+  } catch (err) {
+    console.warn('恢复音频失败', err);
+  }
+  paused = false;
+  if (game) game.paused = false;
+  pauseScreen.classList.add('hidden');
+  pauseBtn.textContent = '暂停';
+}
+
+async function restartWithSpeed() {
+  const next = Number(pauseSpeed.value) || speedPct;
+  speedPct = Math.max(50, Math.min(120, next));
+  localStorage.setItem('staffbeat.speed', String(speedPct));
+  speedInput.value = String(speedPct);
+  refreshLevelInfo();
+
+  stopBarDemo();
+  paused = false;
+  if (game) game.paused = false;
+  pauseScreen.classList.add('hidden');
+  pauseBtn.textContent = '暂停';
+  await startGame();
+}
+
+function exitFromPause() {
+  stopBarDemo();
+  paused = false;
+  if (game) game.paused = false;
+  pauseScreen.classList.add('hidden');
+  pauseBtn.textContent = '暂停';
+  exitToStart();
+}
+
+function stopBarDemo() {
+  barDemoToken += 1;
+  if (barDemoTimer) {
+    clearTimeout(barDemoTimer);
+    barDemoTimer = null;
+  }
+  if (barDemoRun) {
+    barDemoRun.dispose();
+    barDemoRun = null;
+  }
+  const button = $('listenBarsBtn');
+  if (button) {
+    button.textContent = '听 2 小节';
+    button.disabled = false;
+  }
+  if (listenStatus) listenStatus.textContent = '';
+}
+
+async function playBarsDemo() {
+  if (barDemoRun) {
+    stopBarDemo();
+    return;
+  }
+  if (!paused || !game) return;
+
+  const token = ++barDemoToken;
+  const bar = Math.max(0, Number(pauseBarSelect.value) || 0);
+  const pct = Number(pauseSpeed.value) || speedPct;
+  const bpm = Math.round((LEVELS[levelIndex].bpm * pct) / 100);
+  const spb = 60 / bpm;
+  const chart = game.chart;
+  const rangeStart = bar * chart.beatsPerBar * chart.ppq;
+  const rangeEnd = rangeStart + 2 * chart.beatsPerBar * chart.ppq;
+
+  const button = $('listenBarsBtn');
+  button.disabled = true;
+  listenStatus.textContent = '正在加载示例音频…';
+
+  try {
+    if (!barDemoEngine) barDemoEngine = new AudioEngine();
+    await barDemoEngine.resume();
+    await barDemoEngine.load();
+    if (token !== barDemoToken || !paused) return;
+
+    barDemoEngine.setVolume(volume / 100);
+    const run = barDemoEngine.createRun();
+    barDemoRun = run;
+
+    const countIn = 1;
+    const start = barDemoEngine.now + 0.8;
+    for (let beat = 0; beat <= 8; beat++) {
+      const accent = beat === 0 || (beat - countIn) % 4 === 0;
+      run.click(start + (countIn + beat) * spb, accent);
+    }
+    for (const note of chart.notes) {
+      if (note.rest || note.tie) continue;
+      if (note.tick < rangeStart || note.tick >= rangeEnd) continue;
+      run.demoNote(start + (countIn + (note.tick - rangeStart) / chart.ppq) * spb);
+    }
+
+    button.textContent = '停止试听';
+    button.disabled = false;
+    listenStatus.textContent = `第 ${bar + 1}–${bar + 2} 小节 · ${bpm} BPM`;
+    barDemoTimer = setTimeout(stopBarDemo, (0.8 + (countIn + 8) * spb + 0.8) * 1000);
+  } catch (err) {
+    if (token !== barDemoToken) return;
+    stopBarDemo();
+    listenStatus.textContent = '示例音频加载失败：' + err.message;
+  } finally {
+    if (token === barDemoToken && !barDemoRun) button.disabled = false;
+  }
+}
+
+pauseBtn.addEventListener('click', () => { if (paused) resumeGame(); else pauseGame(); });
+$('resumeBtn').addEventListener('click', resumeGame);
+$('speedRestartBtn').addEventListener('click', restartWithSpeed);
+$('pauseExitBtn').addEventListener('click', exitFromPause);
+$('listenBarsBtn').addEventListener('click', playBarsDemo);
+
+pauseSpeed.addEventListener('input', () => {
+  updatePauseBpm();
+  if (barDemoRun) stopBarDemo();
+});
+
+pauseBarSelect.addEventListener('change', () => {
+  if (barDemoRun) stopBarDemo();
+});
+
+// ---------- 事件 ----------
+
+function onEvent(event) {
+  if (event.type === 'judge') {
+    judgeLabel.textContent = event.kind === 'perfect' ? 'Perfect' : 'Good';
+    judgeLabel.className = event.kind;
+    const ms = Math.round(event.deltaMs);
+    judgeMs.textContent = `${ms >= 0 ? '晚' : '早'} ${Math.abs(ms)} ms`;
+    popJudge();
+    renderer.addRing(event.kind);
+    renderer.addHitError(event.deltaMs, event.kind);
+  } else if (event.type === 'miss') {
+    judgeLabel.textContent = 'Miss';
+    judgeLabel.className = 'miss';
+    judgeMs.textContent = '';
+    popJudge();
+  } else if (event.type === 'extra') {
+    judgeLabel.textContent = '空敲';
+    judgeLabel.className = 'extra';
+    judgeMs.textContent = '';
+    popJudge();
+  } else if (event.type === 'finish') {
+    showResult();
+  }
+}
+
+function popJudge() {
+  judgeBox.getAnimations().forEach((a) => a.cancel());
+  judgeBox.animate(
+    [
+      { opacity: 0, transform: 'translateY(14px) scale(0.92)' },
+      { opacity: 1, transform: 'translateY(0) scale(1.04)', offset: 0.18 },
+      { opacity: 0, transform: 'translateY(-20px) scale(1)' },
+    ],
+    { duration: 620, easing: 'ease-out' }
+  );
+}
+
+// ---------- 结算 ----------
+
+function showResult() {
+  if (shownResult || !game) return;
+  shownResult = true;
+  stopBarDemo();
+  paused = false;
+  game.paused = false;
+  pauseScreen.classList.add('hidden');
+  pauseBtn.textContent = '暂停';
+
+  const s = game.stats;
+  const acc = game.accuracy;
+  const avg = game.avgDelta;
+
+  $('rPerfect').textContent = s.perfect;
+  $('rGood').textContent = s.good;
+  $('rMiss').textContent = s.miss;
+  $('rAcc').textContent = `${Math.round(acc)}%`;
+  $('rAvg').textContent = `${avg >= 0 ? '+' : ''}${Math.round(avg)} ms`;
+  $('rMaxCombo').textContent = s.maxCombo;
+
+  const rating = acc >= 95 ? 'S' : acc >= 85 ? 'A' : acc >= 70 ? 'B' : 'C';
+  const ratingEl = $('rating');
+  ratingEl.textContent = rating;
+  ratingEl.dataset.rating = rating;
+
+  const passed = acc >= 85;
+  const isLast = levelIndex >= LEVELS.length - 1;
+  $('resultTitle').textContent = passed ? (isLast ? '全部通关' : '本关通过') : '再试一次';
+  $('resultSub').textContent = `第 ${levelIndex + 1} / ${LEVELS.length} 关 · ${LEVELS[levelIndex].name}`;
+
+  $('nextBtn').textContent = isLast ? '再玩一次' : '下一关 →';
+
+  const tips = [];
+  tips.push(passed ? '准确率 ≥ 85%，通过本关。' : '通过线是 85% 准确率，稳住再进下一关。');
+  if (s.perfect + s.good === 0) {
+    tips.push('这一局一个音都没敲中……先不着急，跟着节拍器数 1、2、3、4，等音符压到判定线再出手。');
+  } else {
+    if (avg > 20) {
+      tips.push(`整体偏晚（平均 +${Math.round(avg)} ms），可以提前一点出手，或把「延迟补偿」调大。`);
+    } else if (avg < -20) {
+      tips.push(`整体偏早（平均 ${Math.round(avg)} ms），等音符再靠近判定线一点再敲。`);
+    } else {
+      tips.push('时间感很稳，保持这个状态。');
+    }
+    if (s.miss > 4) tips.push(`漏了 ${s.miss} 个音，注意别被上一拍带跑。`);
+    if (s.extra > 10) tips.push(`有 ${s.extra} 次空敲，只在音符上出手。`);
+    if (acc >= 95) tips.push('S 级！可以再微调延迟补偿，试试全 Perfect。');
+  }
+  $('advice').textContent = tips.join(' ');
+
+  diag.finish({ ...s, accuracy: acc, level: LEVELS[levelIndex].id });
+  $('diagStatus').textContent = diag.latest() ? '本局日志已保存在本地' : '';
+
+  const playableNotes = game.notes.filter((note) => note.hittable !== false);
+  drawTimingChart($('timingChart'), playableNotes);
+  const timing = timingStats(playableNotes);
+  if (timing.count) {
+    const avg = Math.round(timing.avg);
+    const median = Math.round(timing.median);
+    const stdev = Math.round(timing.stdev);
+    $('timingSummary').textContent = `平均 ${avg >= 0 ? '+' : ''}${avg} ms · 中位数 ${median >= 0 ? '+' : ''}${median} ms · 波动 ${stdev} ms · 早 ${timing.early} / 晚 ${timing.late} / 漏 ${timing.miss} · 收到敲击 ${game.stats.taps ?? 0} 次（空敲 ${game.stats.extra ?? 0}）`;
+  } else {
+    $('timingSummary').textContent = '没有有效击打';
+  }
+  const latencyMs = Math.round(game.latency * 1000);
+  $('timingComp').textContent = `判定补偿：输出延迟 ${latencyMs} ms · 音频偏移 ${game.audioOffsetMs} ms · 画面偏移 ${game.visualOffsetMs} ms（已从时间差中扣除）。整条纸带整体偏高/偏低时，先调音频偏移。`;
+  $('timingList').innerHTML = playableNotes.map((note) => {
+    if (note.result === 'miss') return `<span class="miss">${note.index + 1} 漏</span>`;
+    if (!Number.isFinite(note.delta)) return '';
+    const delta = Math.round(note.delta);
+    return `<span class="${note.result}">${note.index + 1} ${delta > 0 ? '+' : ''}${delta}</span>`;
+  }).join('');
+
+  resultScreen.classList.remove('hidden');
+}
+
+// ---------- HUD ----------
+
+function setHud(key, value) {
+  if (hudCache[key] === value) return;
+  hudCache[key] = value;
+  hudEls[key].textContent = value;
+}
+
+function updateHud() {
+  if (!game || game.state !== 'playing') return;
+  const s = game.stats;
+  setHud('score', s.score);
+  setHud('combo', s.combo);
+  const judged = s.perfect + s.good + s.miss;
+  setHud('acc', judged ? `${Math.round(game.accuracy)}%` : '100%');
+
+  const { chart } = game;
+  const totalBars = chart.bars;
+  const beat = game.beatPos;
+  let barText = '准备';
+  let countLine = '';
+  if (beat >= game.countIn) {
+    const index = Math.min(totalBars - 1, Math.floor((beat - game.countIn) / chart.beatsPerBar));
+    const startTick = index * chart.beatsPerBar * chart.ppq;
+    const ann = (chart.annotations || []).find((a) => a.tick === startTick);
+    barText = `第 ${index + 1} / ${totalBars} 小节${ann ? ' · ' + ann.text : ''}`;
+    countLine = `数拍 ${countText(chart.notes, startTick, chart.ppq)}`;
+  }
+  setHud('bar', barText);
+  setHud('count', countLine);
+
+  progressEl.style.width = `${(game.progress * 100).toFixed(1)}%`;
+}
+
+// ---------- 主循环 ----------
+
+function updateDebugHud() {
+  if (!game) {
+    debugHud.textContent = 'idle';
+    return;
+  }
+  const s = game.stats;
+  const latency = audio ? (audio.latency() * 1000).toFixed(1) : '—';
+  debugHud.textContent = [
+    `taps ${s.taps}  miss ${s.miss}  extra ${s.extra}`,
+    `beat ${game.beatPos.toFixed(2)}  state ${game.state}`,
+    `lat ${latency}ms  audio ${game.audioOffsetMs}  visual ${game.visualOffsetMs}`,
+    lastTap
+      ? `last Δ ${lastTap.deltaMs == null ? '—' : lastTap.deltaMs.toFixed(0)}ms ${lastTap.result}  nearest ${lastTap.nearestDeltaMs == null ? '—' : lastTap.nearestDeltaMs.toFixed(0)}ms`
+      : 'last —',
+  ].join('\n');
+}
+
+function tick() {
+  if (game) {
+    game.update();
+    renderer.draw(game);
+    updateHud();
+    if (debugMode) updateDebugHud();
+  } else {
+    renderer.draw(idleGame);
+  }
+  requestAnimationFrame(tick);
+}
+
+// ---------- 输入 ----------
+
+$('startBtn').addEventListener('click', startGame);
+$('retryBtn').addEventListener('click', () => { stopDemo(); startGame(); });
+$('nextBtn').addEventListener('click', () => {
+  stopDemo();
+  if (levelIndex < LEVELS.length - 1) {
+    levelIndex += 1;
+    localStorage.setItem('staffbeat.level', String(levelIndex));
+    refreshLevelInfo();
+  }
+  startGame();
+});
+$('listenBtn').addEventListener('click', playDemo);
+
+$('lastDiagBtn').addEventListener('click', async () => {
+  try {
+    const ok = await diag.copy();
+    $('lastDiagBtn').textContent = ok ? '已复制摘要' : '没有日志';
+  } catch (err) {
+    $('lastDiagBtn').textContent = '复制失败';
+  }
+});
+
+$('downloadBtn').addEventListener('click', () => {
+  const ok = diag.download();
+  $('diagStatus').textContent = ok ? '已下载 JSON' : '当前没有日志';
+});
+
+$('copyBtn').addEventListener('click', async () => {
+  try {
+    const ok = await diag.copy();
+    $('diagStatus').textContent = ok ? '已复制到剪贴板' : '当前没有日志';
+  } catch (err) {
+    $('diagStatus').textContent = '复制失败，请用下载';
+  }
+});
+
+document.addEventListener('visibilitychange', () => {
+  diag.event(document.hidden ? 'hidden' : 'visible');
+  if (document.hidden && game && game.state === 'playing' && !paused) pauseGame();
+});
+window.addEventListener('blur', () => diag.event('blur'));
+window.addEventListener('focus', () => diag.event('focus'));
+
+
+window.addEventListener('keydown', (e) => {
+  if (e.code === 'KeyP' && !e.repeat) {
+    e.preventDefault();
+    if (paused) resumeGame();
+    else if (game && game.state === 'playing') pauseGame();
+    return;
+  }
+
+  if (e.code === 'Escape') {
+    if (paused) {
+      e.preventDefault();
+      resumeGame();
+      return;
+    }
+    if (game && game.state === 'playing') {
+      e.preventDefault();
+      pauseGame();
+      return;
+    }
+    if (game) exitToStart();
+    return;
+  }
+
+  if (paused) return;
+
+  const isTapKey = e.code === 'Space' || e.code === 'KeyF' || e.code === 'KeyJ';
+
+  if (isTapKey) {
+    if (e.repeat) return;
+    if (game && game.state === 'playing') {
+      e.preventDefault();
+      game.tap(e.timeStamp);
+      return;
+    }
+    if (game && game.state === 'done') {
+      e.preventDefault();
+      startGame();
+      return;
+    }
+    if (!startScreen.classList.contains('hidden')) {
+      e.preventDefault();
+      startGame();
+    }
+    return;
+  }
+
+  if (e.code === 'Enter' && !e.repeat && (!game || game.state !== 'playing')) {
+    startGame();
+  }
+});
+
+// 鼠标、触摸板、触屏都支持：判定期间点画面任意位置即可
+window.addEventListener('pointerdown', (e) => {
+  if (paused || !game || game.state !== 'playing') return;
+  if (e.pointerType === 'mouse' && e.button !== 0) return;
+  if (e.target?.closest?.('button, input, label, .overlay')) return;
+  e.preventDefault();
+  game.tap(e.timeStamp);
+});
+
+tick();
+
+// 调试用：?autostart=1 自动开局（无头浏览器冒烟测试）
+if (new URLSearchParams(location.search).get('autostart') === '1') {
+  setTimeout(startGame, 200);
+}
+
+// 调试用：?pause=1 自动暂停；?pause=8000 可指定毫秒，方便看后面的小节
+const pauseParam = new URLSearchParams(location.search).get('pause');
+if (pauseParam) {
+  const delay = Number(pauseParam) > 1 ? Number(pauseParam) : 1300;
+  setTimeout(() => {
+    if (game && game.state === 'playing') pauseGame();
+  }, delay);
+}
+
+
+// 调试用：?demo=result 直接看结算页与时值纸带
+if (new URLSearchParams(location.search).get('demo') === 'result') {
+  const chart = generateChart(LEVELS[1]);
+  const notes = chart.notes.map((note, index) => ({
+    ...note,
+    judged: true,
+    result: index % 11 === 0 ? 'miss' : index % 3 === 0 ? 'good' : 'perfect',
+    delta: index % 11 === 0 ? null : Math.sin(index * 1.7) * 55 + (index % 5 === 0 ? 30 : 0),
+    hitAt: 0,
+  }));
+  const stats = {
+    perfect: notes.filter((n) => n.result === 'perfect').length,
+    good: notes.filter((n) => n.result === 'good').length,
+    miss: notes.filter((n) => n.result === 'miss').length,
+    extra: 2,
+    combo: 12,
+    maxCombo: 15,
+    score: 3200,
+    deltas: notes.filter((n) => Number.isFinite(n.delta)).map((n) => n.delta),
+  };
+  game = {
+    state: 'done',
+    chart,
+    notes,
+    stats,
+    accuracy: ((stats.perfect + stats.good * 0.6) / notes.length) * 100,
+    avgDelta: stats.deltas.reduce((a, b) => a + b, 0) / stats.deltas.length,
+    latency: 0.008,
+    audioOffsetMs: 0,
+    visualOffsetMs: 0,
+    dispose() {},
+  };
+  startScreen.classList.add('hidden');
+  showResult();
+}
+
+window.AudioEngine = AudioEngine;
+
+  </script>
+  <script>
+// 单文件版的校准覆盖层：不依赖模块，直接使用全局 AudioEngine。
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const overlay = $('calibrateScreen');
+  const startScreen = $('startScreen');
+  const openBtn = $('openCalibrate');
+  let engine = null;
+  let active = false;
+  let taps = [];
+  let clicks = [];
+  let timer = null;
+
+  function reset() {
+    active = false;
+    if (timer) clearTimeout(timer);
+    timer = null;
+    taps = [];
+    clicks = [];
+  }
+
+  function open() {
+    reset();
+    startScreen.classList.add('hidden');
+    overlay.classList.remove('hidden');
+    $('calStatus').textContent = '';
+    $('calResult').textContent = '';
+  }
+
+  function close() {
+    reset();
+    overlay.classList.add('hidden');
+    startScreen.classList.remove('hidden');
+  }
+
+  function tap(eventTime) {
+    if (!active || !engine) return;
+    let age = 0;
+    if (Number.isFinite(eventTime)) {
+      const measured = (performance.now() - eventTime) / 1000;
+      if (measured >= 0 && measured < 0.1) age = measured;
+    }
+    taps.push(engine.now - age);
+  }
+
+  openBtn.addEventListener('click', open);
+  $('calClose').addEventListener('click', close);
+
+  window.addEventListener('keydown', (event) => {
+    if (!active) return;
+    if (event.code === 'Space') {
+      event.preventDefault();
+      tap(event.timeStamp);
+    }
+  });
+
+  window.addEventListener('pointerdown', (event) => {
+    if (!active) return;
+    if (event.target?.closest?.('button, a')) return;
+    tap(event.timeStamp);
+  });
+
+  $('calStart').addEventListener('click', async () => {
+    $('calStart').disabled = true;
+    $('calResult').textContent = '';
+    try {
+      if (!engine) engine = new AudioEngine();
+      await engine.resume();
+      await engine.load();
+      engine.setVolume(0.7);
+
+      const run = engine.createRun();
+      const bpm = 80;
+      const spb = 60 / bpm;
+      const first = engine.now + 1.0;
+      const count = 16;
+      taps = [];
+      clicks = [];
+
+      for (let i = 0; i < count; i++) {
+        const time = first + i * spb;
+        clicks.push(time);
+        run.click(time, i % 4 === 0);
+      }
+
+      active = true;
+      $('calStatus').textContent = '跟着节拍声敲 16 下…';
+      timer = setTimeout(() => finish(run), (1.0 + count * spb + 0.6) * 1000);
+    } catch (err) {
+      $('calStatus').textContent = '无法启动音频：' + err.message;
+      $('calStart').disabled = false;
+    }
+  });
+
+  // 调试入口：staffbeat.html?calibrate=1 直接打开校准
+  if (new URLSearchParams(location.search).get('calibrate') === '1') {
+    setTimeout(open, 100);
+  }
+
+  function finish(run) {
+    active = false;
+    $('calStart').disabled = false;
+    run.dispose();
+
+    const diffs = [];
+    for (const tapTime of taps) {
+      let nearest = clicks[0];
+      for (const click of clicks) {
+        if (Math.abs(click - tapTime) < Math.abs(nearest - tapTime)) nearest = click;
+      }
+      const diff = tapTime - nearest;
+      if (Math.abs(diff) < 0.5) diffs.push(diff);
+    }
+
+    if (diffs.length < 6) {
+      $('calStatus').textContent = `有效敲击只有 ${diffs.length} 次，再试一次。`;
+      return;
+    }
+
+    diffs.sort((a, b) => a - b);
+    const median = diffs[Math.floor(diffs.length / 2)];
+    const latency = engine.latency();
+    const offset = Math.round((median - latency) * 1000);
+    const clamped = Math.max(-200, Math.min(400, offset));
+
+    if (window.__staffbeatApplyOffsets) {
+      window.__staffbeatApplyOffsets(clamped, clamped);
+    } else {
+      localStorage.setItem('staffbeat.offset', String(clamped));
+      localStorage.setItem('staffbeat.visualOffset', String(clamped));
+    }
+
+    $('calStatus').textContent = '校准完成';
+    $('calResult').textContent = `中位偏移 ${Math.round(median * 1000)} ms · 设备报告延迟 ${Math.round(latency * 1000)} ms · 已保存 ${clamped} ms`;
+  }
+})();
+
+  </script>
+
+</body>
+</html>

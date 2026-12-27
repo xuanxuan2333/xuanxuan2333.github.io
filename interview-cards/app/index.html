@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>面试卡片 · Java 转 AI Agent</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="grain" aria-hidden="true"></div>
+
+<header class="hud">
+  <div class="hud-left">
+    <div class="logo">面试卡片</div>
+    <div class="logo-sub">JAVA → AI AGENT</div>
+  </div>
+
+  <div class="hud-mid">
+    <div class="level-line">
+      <span class="lv-badge" id="lvBadge">Lv.1</span>
+      <span class="lv-title" id="lvTitle">炼气</span>
+      <span class="exp-text" id="expText">0 / 120</span>
+    </div>
+    <div class="exp-bar"><i id="expFill"></i></div>
+  </div>
+
+  <div class="hud-right">
+    <div class="stat" title="连续达成每日目标的次数"><b id="streak">0</b><span>连击</span></div>
+    <div class="stat" title="今天已学习的卡片数"><b id="todayCount">0</b><span>今日</span></div>
+    <div class="stat demon" title="没完成每日目标会 +1，连击 7 天可净化"><b id="souls">0</b><span>心魔</span></div>
+    <button class="icon-btn" id="helpBtn" title="玩法说明">?</button>
+  </div>
+</header>
+
+<section class="boss" id="bossBar">
+  <div class="boss-avatar" id="bossAvatar">👹</div>
+  <div class="boss-body">
+    <div class="boss-line">
+      <span class="boss-label">今日之敌</span>
+      <b id="bossName">幻觉怪</b>
+      <span class="boss-state" id="bossState">未通关</span>
+    </div>
+    <div class="boss-hp" id="bossHp">
+      <i></i><i></i><i></i>
+    </div>
+  </div>
+  <div class="boss-tip" id="bossTip">再背 3 张，今日通关</div>
+</section>
+
+<nav class="toolbar">
+  <div class="chips" id="chips"></div>
+  <div class="toolbar-right">
+    <button class="ghost-btn" id="reviewBtn">📚 卡库 <b id="reviewCount">0</b></button>
+  </div>
+</nav>
+
+<main class="stage">
+  <div class="card-wrap" id="cardWrap">
+    <div class="card" id="card">
+      <!-- 正面 -->
+      <section class="face front">
+        <div class="front-top">
+          <span class="modtag" id="fMod">A · Agent 心法</span>
+          <span class="card-id" id="fId">A01</span>
+        </div>
+        <div class="front-mark" id="fMark" aria-hidden="true"></div>
+        <div class="front-body">
+          <h1 class="question" id="fQ">加载中…</h1>
+          <p class="lead" id="fLead"></p>
+          <div class="hint-box" id="fHint" hidden></div>
+        </div>
+        <div class="front-bottom">
+          <button class="hint-btn" id="hintBtn">💡 给点提示</button>
+          <div class="flip-tip">轻点卡片 · 翻面看口诀 <span class="arrow">↵</span></div>
+        </div>
+      </section>
+
+      <!-- 背面 -->
+      <section class="face back">
+        <div class="back-inner" id="backInner"></div>
+        <div class="scroll-fade" id="scrollFade"></div>
+      </section>
+    </div>
+  </div>
+</main>
+
+<div class="controls" id="controls">
+  <button class="grade bad" data-grade="0" disabled>
+    <span class="g-name">不会</span><span class="g-exp">+10</span><span class="g-key">1</span>
+  </button>
+  <button class="grade mid" data-grade="1" disabled>
+    <span class="g-name">模糊</span><span class="g-exp">+18</span><span class="g-key">2</span>
+  </button>
+  <button class="grade good" data-grade="2" disabled>
+    <span class="g-name">会了</span><span class="g-exp">+30</span><span class="g-key">3</span>
+  </button>
+  <button class="draw-btn" id="drawBtn" title="随机抽一张（R）">🎲 换一张</button>
+</div>
+
+<p class="foot-note">空格翻面 · 1/2/3 评级 · R 抽卡 · ← 上一张 · 数据保存在本机浏览器</p>
+
+<!-- 卡库抽屉 -->
+<div class="drawer-mask" id="drawerMask" hidden></div>
+<aside class="drawer" id="drawer" hidden aria-label="卡库">
+  <div class="drawer-head">
+    <div>
+      <h2>卡库</h2>
+      <p id="drawerSub">共 0 张</p>
+    </div>
+    <button class="icon-btn" id="drawerClose">✕</button>
+  </div>
+  <div class="week" id="weekStrip"></div>
+  <div class="drawer-tools">
+    <input id="searchInput" type="search" placeholder="搜索题目 / 关键词…" autocomplete="off">
+    <div class="tabs" id="drawerTabs">
+      <button data-filter="all" class="on">全部</button>
+      <button data-filter="due">待复习</button>
+      <button data-filter="seen">已学</button>
+      <button data-filter="wrong">错题</button>
+      <button data-filter="new">未学</button>
+    </div>
+  </div>
+  <div class="drawer-list" id="drawerList"></div>
+  <div class="drawer-foot">
+    <button class="mini-btn" id="exportBtn">导出进度</button>
+    <button class="mini-btn" id="importBtn">导入进度</button>
+    <button class="mini-btn danger" id="resetBtn">重置</button>
+  </div>
+</aside>
+
+<!-- 通用弹窗 -->
+<div class="modal-mask" id="modalMask" hidden>
+  <div class="modal" id="modal" role="dialog" aria-modal="true">
+    <div class="modal-icon" id="mIcon">🏆</div>
+    <h2 id="mTitle">标题</h2>
+    <div class="modal-body" id="mBody"></div>
+    <div class="modal-actions" id="mActions"></div>
+  </div>
+</div>
+
+<div class="toast-stack" id="toastStack"></div>
+<div class="fx" id="fx" aria-hidden="true"></div>
+
+<script src="data/deck.js"></script>
+<script src="data/cards.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

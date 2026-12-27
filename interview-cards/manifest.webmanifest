@@ -1,0 +1,22 @@
+{
+  "name": "面试卡片 · Java 转 AI Agent",
+  "short_name": "面试卡片",
+  "description": "每天 3 张，随机抽卡、口诀记忆、打怪升级",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#e9e1d1",
+  "theme_color": "#a5382a",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

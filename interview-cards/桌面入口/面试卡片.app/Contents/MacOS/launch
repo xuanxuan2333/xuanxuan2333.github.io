@@ -1,0 +1,13 @@
+#!/bin/bash
+# 打开面试卡片页面
+PAGE="/Users/liangxuanran/Desktop/ai课程/面试卡片/面试卡片.html"
+ALT="/Users/liangxuanran/Desktop/ai课程/面试卡片/app/index.html"
+
+if [ -f "$PAGE" ]; then
+  open "$PAGE"
+elif [ -f "$ALT" ]; then
+  open "$ALT"
+else
+  osascript -e 'display dialog "找不到面试卡片页面。\n请确认文件夹仍在：桌面/ai课程/面试卡片/" buttons {"好"} default button 1 with title "面试卡片"' >/dev/null 2>&1
+  exit 1
+fi

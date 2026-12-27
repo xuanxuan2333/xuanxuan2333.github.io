@@ -1,0 +1,54 @@
+{
+  "site": {
+    "name": "轩然的小站",
+    "tagline": "本地做的小工具，都放在这里",
+    "github": "https://github.com/xuanxuan2333"
+  },
+  "apps": [
+    {
+      "id": "interview-cards",
+      "title": "面试卡片",
+      "desc": "Java → AI Agent：112 张卡，每天 3 张，随机抽卡、背口诀、打怪升级。",
+      "icon": "🎴",
+      "color": "#a5382a",
+      "tags": ["AI", "面试", "背诵"],
+      "path": "interview-cards/"
+    },
+    {
+      "id": "ai-theater",
+      "title": "AI 放映厅",
+      "desc": "纯静态 AI 视频站：选一个模块，一直往下刷，喜欢或划走。",
+      "icon": "🎬",
+      "color": "#3f6b52",
+      "tags": ["视频", "PWA"],
+      "path": "ai-theater/"
+    },
+    {
+      "id": "timemanager",
+      "title": "出门计划 DayFlow",
+      "desc": "每天的活动，一张时间表；装到手机，断网也能用。",
+      "icon": "⏳",
+      "color": "#26456b",
+      "tags": ["时间管理", "PWA"],
+      "path": "timemanager/"
+    },
+    {
+      "id": "leetcode",
+      "title": "代码练功房",
+      "desc": "LeetCode 刷题训练，单文件网页，双击就能练。",
+      "icon": "🥋",
+      "color": "#9a7b2f",
+      "tags": ["刷题", "单文件"],
+      "path": "leetcode/"
+    },
+    {
+      "id": "staffbeat",
+      "title": "谱上节奏",
+      "desc": "用真实五线谱当谱面的节奏游戏：像太鼓达人一样好玩，像练琴一样有用。",
+      "icon": "🎵",
+      "color": "#5b4470",
+      "tags": ["音乐", "游戏"],
+      "path": "staffbeat/"
+    }
+  ]
+}
